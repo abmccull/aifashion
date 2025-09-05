@@ -1,0 +1,742 @@
+# Comprehensive Incident Response System for Nano-Banana App
+# Production-grade alerting, escalation, and automated remediation
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: incident-response-config
+  namespace: monitoring
+data:
+  # Incident response configuration
+  incident-config.yaml: |
+    # Alert routing and escalation rules
+    routing_tree:
+      # Critical alerts - immediate response required
+      - match:
+          severity: critical
+        route: critical-incidents
+        escalation:
+          - level: 0
+            timeout: 5m
+            channels: [pagerduty, slack-critical, sms]
+            responders: [on-call-engineer, sre-team]
+          - level: 1
+            timeout: 15m
+            channels: [phone, slack-management]
+            responders: [engineering-manager, cto]
+          - level: 2
+            timeout: 30m
+            channels: [executive-escalation]
+            responders: [executives]
+      
+      # High priority alerts
+      - match:
+          severity: high
+        route: high-priority
+        escalation:
+          - level: 0
+            timeout: 15m
+            channels: [slack-alerts, email]
+            responders: [on-call-engineer]
+          - level: 1
+            timeout: 45m
+            channels: [pagerduty, slack-critical]
+            responders: [sre-team, engineering-manager]
+      
+      # Medium priority alerts
+      - match:
+          severity: medium
+        route: medium-priority
+        escalation:
+          - level: 0
+            timeout: 1h
+            channels: [slack-alerts, email]
+            responders: [development-team]
+          - level: 1
+            timeout: 4h
+            channels: [slack-critical]
+            responders: [on-call-engineer]
+      
+      # Low priority alerts - during business hours only
+      - match:
+          severity: low
+        route: low-priority
+        business_hours_only: true
+        escalation:
+          - level: 0
+            timeout: 8h
+            channels: [email, jira]
+            responders: [development-team]
+    
+    # Alert categories and their handlers
+    alert_categories:
+      service_down:
+        priority: critical
+        auto_actions: [restart_service, scale_up, failover]
+        runbook_url: "https://docs.nano-banana.app/runbooks/service-down"
+        
+      high_error_rate:
+        priority: high
+        auto_actions: [collect_logs, rollback_deployment]
+        runbook_url: "https://docs.nano-banana.app/runbooks/error-rate"
+        
+      performance_degradation:
+        priority: high
+        auto_actions: [scale_up, clear_cache, restart_workers]
+        runbook_url: "https://docs.nano-banana.app/runbooks/performance"
+        
+      database_issues:
+        priority: critical
+        auto_actions: [failover_database, collect_db_metrics]
+        runbook_url: "https://docs.nano-banana.app/runbooks/database"
+        
+      security_breach:
+        priority: critical
+        auto_actions: [block_traffic, collect_forensics, notify_security_team]
+        runbook_url: "https://docs.nano-banana.app/runbooks/security-incident"
+        
+      resource_exhaustion:
+        priority: high
+        auto_actions: [scale_up, cleanup_resources, alert_capacity_planning]
+        runbook_url: "https://docs.nano-banana.app/runbooks/capacity"
+    
+    # Automated remediation actions
+    auto_remediation:
+      enabled: true
+      max_attempts: 3
+      cooldown_period: 10m
+      
+      actions:
+        restart_service:
+          type: kubernetes
+          command: kubectl rollout restart deployment/{deployment_name} -n {namespace}
+          conditions:
+            - alert_firing_duration > 5m
+            - restart_count_last_hour < 2
+          
+        scale_up:
+          type: kubernetes
+          command: kubectl scale deployment/{deployment_name} --replicas={current_replicas * 2} -n {namespace}
+          conditions:
+            - cpu_utilization > 80%
+            - memory_utilization > 85%
+            - current_replicas < max_replicas
+          
+        rollback_deployment:
+          type: kubernetes
+          command: kubectl rollout undo deployment/{deployment_name} -n {namespace}
+          conditions:
+            - error_rate > 10%
+            - deployment_age < 30m
+          
+        failover_database:
+          type: aws_rds
+          command: aws rds failover-db-cluster --db-cluster-identifier {cluster_id}
+          conditions:
+            - database_lag > 30s
+            - database_connections_failed > 50%
+          
+        block_traffic:
+          type: aws_waf
+          command: aws wafv2 update-web-acl --scope CLOUDFRONT --id {web_acl_id} --default-action Block
+          conditions:
+            - suspicious_activity_detected: true
+            - ddos_attack_detected: true
+    
+    # Incident classification
+    incident_severity:
+      sev1: # Critical - Complete service outage
+        description: "Complete service unavailability affecting all users"
+        response_time: 5m
+        resolution_target: 1h
+        notification_channels: [pagerduty, slack-critical, sms, phone]
+        
+      sev2: # High - Major functionality impacted
+        description: "Major features unavailable or severe performance degradation"
+        response_time: 15m
+        resolution_target: 4h
+        notification_channels: [pagerduty, slack-alerts, email]
+        
+      sev3: # Medium - Minor functionality impacted
+        description: "Some features impacted but core functionality available"
+        response_time: 1h
+        resolution_target: 24h
+        notification_channels: [slack-alerts, email]
+        
+      sev4: # Low - Minimal impact
+        description: "Minor issues with minimal user impact"
+        response_time: 4h
+        resolution_target: 72h
+        notification_channels: [email, jira]
+    
+    # Communication templates
+    communication_templates:
+      initial_notification:
+        subject: "🚨 [SEV{severity}] {alert_name} - {service_name}"
+        body: |
+          **INCIDENT DETECTED**
+          
+          **Severity:** SEV{severity}
+          **Service:** {service_name}
+          **Alert:** {alert_name}
+          **Started:** {start_time}
+          **Environment:** {environment}
+          
+          **Impact:** {impact_description}
+          
+          **Initial Actions:**
+          {auto_actions_taken}
+          
+          **Runbook:** {runbook_url}
+          **Incident Dashboard:** {incident_dashboard_url}
+          
+          **Response Team:** {assigned_responders}
+          
+          This is an automated alert. Human verification in progress.
+      
+      escalation_notification:
+        subject: "⚠️ [SEV{severity}] ESCALATED: {alert_name} - {service_name}"
+        body: |
+          **INCIDENT ESCALATION**
+          
+          **Alert:** {alert_name}
+          **Duration:** {duration}
+          **Previous Actions:** {actions_attempted}
+          
+          **Escalation Level:** {escalation_level}
+          **New Assignees:** {new_assignees}
+          
+          **Status:** {current_status}
+          **Next Steps:** {recommended_actions}
+          
+          **War Room:** {war_room_url}
+      
+      resolution_notification:
+        subject: "✅ [RESOLVED] {alert_name} - {service_name}"
+        body: |
+          **INCIDENT RESOLVED**
+          
+          **Alert:** {alert_name}
+          **Duration:** {total_duration}
+          **Resolution:** {resolution_summary}
+          
+          **Root Cause:** {root_cause}
+          **Fix Applied:** {fix_description}
+          
+          **Post-Mortem:** {postmortem_url}
+          **Follow-up Items:** {action_items}
+          
+          Service has returned to normal operation.
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: incident-response-controller
+  namespace: monitoring
+  labels:
+    app: incident-response-controller
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: incident-response-controller
+  template:
+    metadata:
+      labels:
+        app: incident-response-controller
+    spec:
+      serviceAccountName: incident-response
+      containers:
+      - name: controller
+        image: nano-banana/incident-response:latest
+        ports:
+        - containerPort: 8080
+          name: http
+        - containerPort: 9090
+          name: metrics
+        env:
+        - name: CONFIG_PATH
+          value: "/etc/config/incident-config.yaml"
+        - name: ALERTMANAGER_URL
+          value: "http://alertmanager:9093"
+        - name: PROMETHEUS_URL
+          value: "http://prometheus-server:80"
+        - name: GRAFANA_URL
+          value: "http://grafana:80"
+        - name: PAGERDUTY_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: incident-response-secrets
+              key: pagerduty-token
+        - name: SLACK_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: incident-response-secrets
+              key: slack-token
+        - name: AWS_REGION
+          value: "us-east-1"
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        volumeMounts:
+        - name: config
+          mountPath: /etc/config
+        - name: runbooks
+          mountPath: /etc/runbooks
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+      volumes:
+      - name: config
+        configMap:
+          name: incident-response-config
+      - name: runbooks
+        configMap:
+          name: incident-runbooks
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: incident-response-service
+  namespace: monitoring
+  labels:
+    app: incident-response-controller
+spec:
+  selector:
+    app: incident-response-controller
+  ports:
+  - port: 80
+    targetPort: 8080
+    name: http
+  - port: 9090
+    targetPort: 9090
+    name: metrics
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: incident-response
+  namespace: monitoring
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: incident-response
+rules:
+- apiGroups: [""]
+  resources: ["pods", "services", "endpoints"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["apps"]
+  resources: ["deployments", "replicasets"]
+  verbs: ["get", "list", "watch", "update", "patch"]
+- apiGroups: ["autoscaling"]
+  resources: ["horizontalpodautoscalers"]
+  verbs: ["get", "list", "watch", "update", "patch"]
+- apiGroups: [""]
+  resources: ["events"]
+  verbs: ["create"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: incident-response
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: incident-response
+subjects:
+- kind: ServiceAccount
+  name: incident-response
+  namespace: monitoring
+
+---
+# Incident Response Webhook Receiver
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webhook-receiver
+  namespace: monitoring
+  labels:
+    app: webhook-receiver
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: webhook-receiver
+  template:
+    metadata:
+      labels:
+        app: webhook-receiver
+    spec:
+      containers:
+      - name: receiver
+        image: nano-banana/webhook-receiver:latest
+        ports:
+        - containerPort: 8080
+        env:
+        - name: WEBHOOK_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: incident-response-secrets
+              key: webhook-secret
+        - name: INCIDENT_CONTROLLER_URL
+          value: "http://incident-response-service:80"
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 200m
+            memory: 256Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: webhook-receiver
+  namespace: monitoring
+spec:
+  selector:
+    app: webhook-receiver
+  ports:
+  - port: 80
+    targetPort: 8080
+  type: LoadBalancer
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+    service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
+
+---
+# Runbooks ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: incident-runbooks
+  namespace: monitoring
+data:
+  service-down.yaml: |
+    name: "Service Down Response"
+    description: "Steps to respond to complete service outage"
+    severity: critical
+    
+    steps:
+      - name: "Immediate Assessment"
+        actions:
+          - Check service health endpoints
+          - Verify load balancer status
+          - Check recent deployments
+        timeout: 2m
+        
+      - name: "Quick Remediation"
+        actions:
+          - Restart unhealthy pods
+          - Scale up if resource constrained
+          - Failover to secondary region if needed
+        timeout: 5m
+        
+      - name: "Communication"
+        actions:
+          - Post status page update
+          - Notify stakeholders
+          - Create incident channel
+        timeout: 3m
+        
+      - name: "Investigation"
+        actions:
+          - Collect logs and metrics
+          - Analyze recent changes
+          - Check dependency health
+        parallel: true
+        
+      - name: "Resolution Verification"
+        actions:
+          - Verify service recovery
+          - Test critical user journeys
+          - Monitor error rates
+        timeout: 10m
+  
+  error-rate.yaml: |
+    name: "High Error Rate Response"
+    description: "Steps to respond to elevated error rates"
+    severity: high
+    
+    automated_checks:
+      - recent_deployments: 30m
+      - dependency_health: all
+      - resource_utilization: cpu,memory,network
+    
+    steps:
+      - name: "Error Analysis"
+        actions:
+          - Identify error patterns
+          - Check error distribution by endpoint
+          - Analyze user impact
+        timeout: 5m
+        
+      - name: "Quick Fixes"
+        actions:
+          - Rollback recent deployment if correlation found
+          - Clear caches if cache-related errors
+          - Restart services if memory leaks suspected
+        timeout: 10m
+        
+      - name: "Scaling Response"
+        actions:
+          - Scale up if resource exhaustion
+          - Enable circuit breakers
+          - Route traffic to healthy instances
+        timeout: 5m
+  
+  performance.yaml: |
+    name: "Performance Degradation Response"
+    description: "Steps to respond to performance issues"
+    severity: high
+    
+    performance_thresholds:
+      response_time_p95: 2000ms
+      response_time_p99: 5000ms
+      throughput_drop: 30%
+      error_rate: 5%
+    
+    steps:
+      - name: "Performance Assessment"
+        actions:
+          - Check current response times
+          - Analyze throughput trends
+          - Identify bottlenecks
+        timeout: 5m
+        
+      - name: "Resource Analysis"
+        actions:
+          - Check CPU/memory utilization
+          - Analyze database performance
+          - Review cache hit rates
+        timeout: 5m
+        
+      - name: "Optimization Actions"
+        actions:
+          - Scale up application instances
+          - Optimize database queries
+          - Clear/warm caches
+          - Enable request prioritization
+        timeout: 15m
+  
+  database.yaml: |
+    name: "Database Issues Response"
+    description: "Steps to respond to database problems"
+    severity: critical
+    
+    database_checks:
+      - connection_count
+      - lock_waits
+      - replication_lag
+      - disk_space
+      - query_performance
+    
+    steps:
+      - name: "Database Health Check"
+        actions:
+          - Verify primary/replica status
+          - Check connection pools
+          - Analyze slow queries
+        timeout: 3m
+        
+      - name: "Immediate Actions"
+        actions:
+          - Kill long-running queries if needed
+          - Failover to replica if primary issues
+          - Scale read replicas
+        timeout: 10m
+        
+      - name: "Recovery Verification"
+        actions:
+          - Test database connectivity
+          - Verify data consistency
+          - Monitor replication lag
+        timeout: 15m
+  
+  security-incident.yaml: |
+    name: "Security Incident Response"
+    description: "Steps to respond to security breaches"
+    severity: critical
+    
+    immediate_actions:
+      - isolate_affected_systems
+      - preserve_evidence
+      - notify_security_team
+      - activate_incident_commander
+    
+    steps:
+      - name: "Containment"
+        actions:
+          - Block suspicious IPs
+          - Disable compromised accounts
+          - Isolate affected services
+        timeout: 5m
+        
+      - name: "Evidence Preservation"
+        actions:
+          - Capture logs and metrics
+          - Take system snapshots
+          - Document timeline
+        parallel: true
+        
+      - name: "Assessment"
+        actions:
+          - Identify scope of breach
+          - Assess data exposure
+          - Determine attack vector
+        timeout: 30m
+        
+      - name: "Eradication"
+        actions:
+          - Remove malicious code
+          - Close security gaps
+          - Update access controls
+        timeout: 60m
+        
+      - name: "Recovery"
+        actions:
+          - Restore from clean backups
+          - Verify system integrity
+          - Gradual service restoration
+        timeout: 120m
+  
+  capacity.yaml: |
+    name: "Capacity Management Response"
+    description: "Steps to respond to resource exhaustion"
+    severity: high
+    
+    resource_types:
+      - cpu
+      - memory
+      - disk
+      - network
+      - database_connections
+      - api_rate_limits
+    
+    steps:
+      - name: "Resource Assessment"
+        actions:
+          - Identify resource bottlenecks
+          - Check growth trends
+          - Analyze usage patterns
+        timeout: 5m
+        
+      - name: "Immediate Relief"
+        actions:
+          - Scale up constrained resources
+          - Enable resource throttling
+          - Clean up unnecessary resources
+        timeout: 10m
+        
+      - name: "Capacity Planning"
+        actions:
+          - Calculate projected needs
+          - Plan infrastructure upgrades
+          - Implement monitoring alerts
+        timeout: 30m
+
+---
+# Incident Dashboard
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: incident-dashboard
+  namespace: monitoring
+data:
+  dashboard.json: |
+    {
+      "dashboard": {
+        "id": null,
+        "title": "Incident Response Dashboard",
+        "tags": ["incidents", "monitoring", "sre"],
+        "style": "dark",
+        "timezone": "UTC",
+        "refresh": "30s",
+        "time": {
+          "from": "now-1h",
+          "to": "now"
+        },
+        "panels": [
+          {
+            "id": 1,
+            "title": "Active Incidents",
+            "type": "stat",
+            "gridPos": {"h": 8, "w": 6, "x": 0, "y": 0},
+            "targets": [
+              {
+                "expr": "sum(alertmanager_alerts{state=\"firing\"})",
+                "legendFormat": "Active Alerts"
+              }
+            ],
+            "fieldConfig": {
+              "defaults": {
+                "color": {"mode": "thresholds"},
+                "thresholds": {
+                  "steps": [
+                    {"color": "green", "value": 0},
+                    {"color": "yellow", "value": 1},
+                    {"color": "red", "value": 5}
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "id": 2,
+            "title": "Mean Time To Resolution",
+            "type": "stat",
+            "gridPos": {"h": 8, "w": 6, "x": 6, "y": 0},
+            "targets": [
+              {
+                "expr": "avg(incident_resolution_time_seconds) / 60",
+                "legendFormat": "MTTR (minutes)"
+              }
+            ]
+          },
+          {
+            "id": 3,
+            "title": "Incident Frequency",
+            "type": "timeseries",
+            "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+            "targets": [
+              {
+                "expr": "increase(incident_total[1h])",
+                "legendFormat": "Incidents per hour"
+              }
+            ]
+          },
+          {
+            "id": 4,
+            "title": "Auto-Remediation Success Rate",
+            "type": "timeseries",
+            "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+            "targets": [
+              {
+                "expr": "rate(auto_remediation_success_total[5m]) / rate(auto_remediation_attempts_total[5m])",
+                "legendFormat": "Success Rate"
+              }
+            ]
+          }
+        ]
+      }
+    }

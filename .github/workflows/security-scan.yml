@@ -1,0 +1,823 @@
+# Comprehensive Security Scanning Pipeline for Nano-Banana App
+# Multi-layered security analysis with automated remediation
+
+name: Security Scanning Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  schedule:
+    # Run daily security scans at 2 AM UTC
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      scan_type:
+        description: 'Type of security scan to run'
+        required: true
+        default: 'full'
+        type: choice
+        options:
+          - full
+          - dependencies
+          - container
+          - infrastructure
+          - secrets
+      severity_threshold:
+        description: 'Minimum severity to fail the pipeline'
+        required: false
+        default: 'HIGH'
+        type: choice
+        options:
+          - LOW
+          - MEDIUM
+          - HIGH
+          - CRITICAL
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: nano-banana-app
+
+jobs:
+  # Pre-scan setup and validation
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      scan_id: ${{ steps.id.outputs.scan_id }}
+      should_scan: ${{ steps.check.outputs.should_scan }}
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    
+    - name: Generate scan ID
+      id: id
+      run: echo "scan_id=scan-$(date +%Y%m%d-%H%M%S)-${GITHUB_SHA:0:8}" >> $GITHUB_OUTPUT
+    
+    - name: Check if security scan needed
+      id: check
+      run: |
+        if [[ "${{ github.event_name }}" == "schedule" ]] || [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+          echo "should_scan=true" >> $GITHUB_OUTPUT
+        elif [[ "${{ github.event_name }}" == "pull_request" ]]; then
+          echo "should_scan=true" >> $GITHUB_OUTPUT
+        elif git diff --name-only HEAD~1 HEAD | grep -E "(package\.json|Dockerfile|\.github/|infrastructure/)" > /dev/null; then
+          echo "should_scan=true" >> $GITHUB_OUTPUT
+        else
+          echo "should_scan=false" >> $GITHUB_OUTPUT
+        fi
+
+  # Secret scanning with multiple tools
+  secret-scan:
+    runs-on: ubuntu-latest
+    needs: setup
+    if: needs.setup.outputs.should_scan == 'true' && (inputs.scan_type == 'full' || inputs.scan_type == 'secrets')
+    timeout-minutes: 15
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    
+    - name: Run GitLeaks secret scanner
+      uses: gitleaks/gitleaks-action@v2
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+    
+    - name: Install TruffleHog
+      run: |
+        curl -sSfL https://raw.githubusercontent.com/trufflesecurity/trufflehog/main/scripts/install.sh | sh -s -- -b /usr/local/bin
+    
+    - name: Run TruffleHog secret scanner
+      run: |
+        trufflehog git file://. --json --no-update > trufflehog-results.json
+        
+        # Check if secrets found
+        if [[ -s trufflehog-results.json ]]; then
+          echo "🚨 Secrets detected by TruffleHog:"
+          cat trufflehog-results.json | jq -r '.DetectorName + ": " + .Raw'
+          exit 1
+        fi
+    
+    - name: Run detect-secrets
+      run: |
+        pip install detect-secrets
+        
+        # Initialize baseline if it doesn't exist
+        if [[ ! -f .secrets.baseline ]]; then
+          detect-secrets scan --all-files --baseline .secrets.baseline
+        fi
+        
+        # Scan for new secrets
+        detect-secrets scan --all-files --baseline .secrets.baseline --diff
+        
+        # Audit results
+        detect-secrets audit .secrets.baseline
+    
+    - name: Upload secret scan results
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: secret-scan-results
+        path: |
+          trufflehog-results.json
+          .secrets.baseline
+        retention-days: 30
+
+  # Dependency vulnerability scanning
+  dependency-scan:
+    runs-on: ubuntu-latest
+    needs: setup
+    if: needs.setup.outputs.should_scan == 'true' && (inputs.scan_type == 'full' || inputs.scan_type == 'dependencies')
+    timeout-minutes: 20
+    
+    strategy:
+      matrix:
+        component: [backend, mobile]
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    # Backend dependency scanning
+    - name: Set up Node.js (Backend)
+      if: matrix.component == 'backend'
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+        cache: 'npm'
+        cache-dependency-path: 'backend/package-lock.json'
+    
+    - name: Install backend dependencies
+      if: matrix.component == 'backend'
+      working-directory: ./backend
+      run: npm ci
+    
+    - name: Run npm audit (Backend)
+      if: matrix.component == 'backend'
+      working-directory: ./backend
+      run: |
+        npm audit --audit-level moderate --json > ../npm-audit-backend.json || true
+        npm audit --audit-level moderate
+    
+    - name: Run Snyk test (Backend)
+      if: matrix.component == 'backend'
+      uses: snyk/actions/node@master
+      env:
+        SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      with:
+        args: --project-name=nano-banana-backend --severity-threshold=${{ inputs.severity_threshold || 'high' }}
+        command: test
+        json: true
+    
+    # Mobile dependency scanning
+    - name: Set up Node.js (Mobile)
+      if: matrix.component == 'mobile'
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+        cache: 'npm'
+        cache-dependency-path: 'mobile/package-lock.json'
+    
+    - name: Install mobile dependencies
+      if: matrix.component == 'mobile'
+      working-directory: ./mobile
+      run: npm ci
+    
+    - name: Run npm audit (Mobile)
+      if: matrix.component == 'mobile'
+      working-directory: ./mobile
+      run: |
+        npm audit --audit-level moderate --json > ../npm-audit-mobile.json || true
+        npm audit --audit-level moderate
+    
+    - name: Run Snyk test (Mobile)
+      if: matrix.component == 'mobile'
+      uses: snyk/actions/node@master
+      env:
+        SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      with:
+        args: --project-name=nano-banana-mobile --severity-threshold=${{ inputs.severity_threshold || 'high' }}
+        command: test
+        json: true
+    
+    # OWASP Dependency Check
+    - name: Run OWASP Dependency Check
+      uses: dependency-check/Dependency-Check_Action@main
+      with:
+        project: 'nano-banana-${{ matrix.component }}'
+        path: './${{ matrix.component }}'
+        format: 'ALL'
+        args: >
+          --enableRetired
+          --enableExperimental
+          --nodeAuditSkipDevDependencies
+          --failOnCVSS 7
+    
+    - name: Upload OWASP Dependency Check results
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: dependency-check-${{ matrix.component }}
+        path: reports/
+        retention-days: 30
+    
+    # License compliance check
+    - name: License compliance check
+      if: matrix.component == 'backend'
+      run: |
+        npx license-checker --onlyAllow 'MIT;Apache-2.0;BSD-2-Clause;BSD-3-Clause;ISC;0BSD' \
+          --excludePrivatePackages \
+          --json > license-report-${{ matrix.component }}.json
+    
+    - name: Upload dependency scan results
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: dependency-scan-${{ matrix.component }}
+        path: |
+          npm-audit-*.json
+          license-report-*.json
+        retention-days: 30
+
+  # Container image security scanning
+  container-scan:
+    runs-on: ubuntu-latest
+    needs: setup
+    if: needs.setup.outputs.should_scan == 'true' && (inputs.scan_type == 'full' || inputs.scan_type == 'container')
+    timeout-minutes: 30
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+    
+    - name: Build container image
+      uses: docker/build-push-action@v5
+      with:
+        context: ./backend
+        push: false
+        tags: ${{ env.IMAGE_NAME }}:${{ needs.setup.outputs.scan_id }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+    
+    # Trivy container scanning
+    - name: Run Trivy container scanner
+      uses: aquasecurity/trivy-action@master
+      with:
+        image-ref: '${{ env.IMAGE_NAME }}:${{ needs.setup.outputs.scan_id }}'
+        format: 'sarif'
+        output: 'trivy-container-results.sarif'
+        severity: 'CRITICAL,HIGH,MEDIUM'
+        exit-code: '0'  # Don't fail on vulnerabilities for now
+    
+    - name: Run Trivy filesystem scanner
+      uses: aquasecurity/trivy-action@master
+      with:
+        scan-type: 'fs'
+        scan-ref: './backend'
+        format: 'sarif'
+        output: 'trivy-fs-results.sarif'
+        severity: 'CRITICAL,HIGH'
+        exit-code: '1'  # Fail on critical/high filesystem vulnerabilities
+    
+    # Grype container scanning
+    - name: Install Grype
+      run: |
+        curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b /usr/local/bin
+    
+    - name: Run Grype container scanner
+      run: |
+        grype ${{ env.IMAGE_NAME }}:${{ needs.setup.outputs.scan_id }} \
+          --output json \
+          --file grype-results.json \
+          --fail-on ${{ inputs.severity_threshold || 'high' }}
+    
+    # Docker Bench Security
+    - name: Run Docker Bench Security
+      run: |
+        docker run --rm --net host --pid host --userns host --cap-add audit_control \
+          -e DOCKER_CONTENT_TRUST=$DOCKER_CONTENT_TRUST \
+          -v /var/lib:/var/lib:ro \
+          -v /var/run/docker.sock:/var/run/docker.sock:ro \
+          -v /usr/lib/systemd:/usr/lib/systemd:ro \
+          -v /etc:/etc:ro \
+          docker/docker-bench-security > docker-bench-results.txt || true
+    
+    # Hadolint Dockerfile linting
+    - name: Run Hadolint Dockerfile linter
+      uses: hadolint/hadolint-action@v3.1.0
+      with:
+        dockerfile: backend/Dockerfile
+        format: sarif
+        output-file: hadolint-results.sarif
+        no-fail: true
+    
+    - name: Upload container scan results to GitHub Security
+      uses: github/codeql-action/upload-sarif@v3
+      if: always()
+      with:
+        sarif_file: |
+          trivy-container-results.sarif
+          trivy-fs-results.sarif
+          hadolint-results.sarif
+    
+    - name: Upload container scan artifacts
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: container-scan-results
+        path: |
+          trivy-*.sarif
+          grype-results.json
+          docker-bench-results.txt
+          hadolint-results.sarif
+        retention-days: 30
+
+  # Infrastructure as Code security scanning
+  infrastructure-scan:
+    runs-on: ubuntu-latest
+    needs: setup
+    if: needs.setup.outputs.should_scan == 'true' && (inputs.scan_type == 'full' || inputs.scan_type == 'infrastructure')
+    timeout-minutes: 20
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    # Terraform security scanning
+    - name: Setup Terraform
+      uses: hashicorp/setup-terraform@v3
+      with:
+        terraform_version: ~1.5
+    
+    - name: Terraform init
+      working-directory: ./infrastructure/terraform
+      run: terraform init -backend=false
+    
+    - name: Terraform validate
+      working-directory: ./infrastructure/terraform
+      run: terraform validate
+    
+    - name: Run Checkov on Terraform
+      uses: bridgecrewio/checkov-action@master
+      with:
+        directory: ./infrastructure/terraform
+        framework: terraform
+        output_format: sarif
+        output_file_path: checkov-terraform.sarif
+        soft_fail: true
+    
+    # Kubernetes manifest scanning
+    - name: Run Checkov on Kubernetes manifests
+      uses: bridgecrewio/checkov-action@master
+      with:
+        directory: ./infrastructure/kubernetes
+        framework: kubernetes
+        output_format: sarif
+        output_file_path: checkov-k8s.sarif
+        soft_fail: true
+    
+    # Kubesec scanning
+    - name: Run Kubesec
+      run: |
+        # Install kubesec
+        curl -sSX GET "https://api.github.com/repos/controlplaneio/kubesec/releases/latest" \
+        | grep -o "https://github.com/controlplaneio/kubesec/releases/download/.*/kubesec_linux_amd64.tar.gz" \
+        | wget -qi - -O kubesec.tar.gz
+        tar -xf kubesec.tar.gz
+        sudo mv kubesec /usr/local/bin/
+        
+        # Scan Kubernetes manifests
+        find infrastructure/kubernetes -name "*.yaml" -exec kubesec scan {} \; > kubesec-results.json
+    
+    # KICS (Keeping Infrastructure as Code Secure)
+    - name: Run KICS scan
+      uses: checkmarx/kics-github-action@v1.7.0
+      with:
+        path: './infrastructure'
+        output_path: kics-results
+        output_formats: 'sarif'
+        fail_on: high,medium
+        exclude_paths: './infrastructure/scripts'
+    
+    # Cloud Formation / CloudFormation template scanning (if any)
+    - name: Run CFN-Lint
+      if: hashFiles('**/*.yaml', '**/*.yml') != '' 
+      run: |
+        pip install cfn-lint
+        find . -name "*.yaml" -o -name "*.yml" | xargs cfn-lint -i W || true
+    
+    - name: Upload infrastructure scan results
+      uses: github/codeql-action/upload-sarif@v3
+      if: always()
+      with:
+        sarif_file: |
+          checkov-terraform.sarif
+          checkov-k8s.sarif
+          kics-results/results.sarif
+    
+    - name: Upload infrastructure scan artifacts
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: infrastructure-scan-results
+        path: |
+          checkov-*.sarif
+          kubesec-results.json
+          kics-results/
+        retention-days: 30
+
+  # Static Application Security Testing (SAST)
+  sast-scan:
+    runs-on: ubuntu-latest
+    needs: setup
+    if: needs.setup.outputs.should_scan == 'true' && (inputs.scan_type == 'full' || inputs.scan_type == 'code')
+    timeout-minutes: 25
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    
+    # CodeQL Analysis
+    - name: Initialize CodeQL
+      uses: github/codeql-action/init@v3
+      with:
+        languages: javascript
+        queries: security-and-quality
+    
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+        cache: 'npm'
+        cache-dependency-path: 'backend/package-lock.json'
+    
+    - name: Install dependencies
+      working-directory: ./backend
+      run: npm ci
+    
+    - name: Perform CodeQL Analysis
+      uses: github/codeql-action/analyze@v3
+      with:
+        category: '/language:javascript'
+    
+    # Semgrep SAST scanning
+    - name: Run Semgrep
+      uses: semgrep/semgrep-action@v1
+      with:
+        publishToken: ${{ secrets.SEMGREP_TOKEN }}
+        publishDeployment: 1
+        generateSarif: true
+    
+    # ESLint security scanning
+    - name: Run ESLint security rules
+      working-directory: ./backend
+      run: |
+        npm install eslint-plugin-security --save-dev
+        npx eslint --ext .js --format json --output-file ../eslint-security-results.json . || true
+    
+    # NodeJSScan for Node.js security
+    - name: Run NodeJSScan
+      run: |
+        docker run --rm -v $(pwd)/backend:/app opensecurity/nodejsscan:latest \
+          -d /app -o /app/nodejsscan-results.json || true
+    
+    - name: Upload SAST scan artifacts
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: sast-scan-results
+        path: |
+          eslint-security-results.json
+          backend/nodejsscan-results.json
+        retention-days: 30
+
+  # Runtime security monitoring setup
+  runtime-security:
+    runs-on: ubuntu-latest
+    needs: setup
+    if: needs.setup.outputs.should_scan == 'true' && inputs.scan_type == 'full'
+    timeout-minutes: 15
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Validate Falco rules
+      run: |
+        # Install Falco
+        curl -L https://falco.org/repo/falcosecurity-3672BA8F.asc | sudo apt-key add -
+        echo "deb https://download.falco.org/packages/deb stable main" | sudo tee -a /etc/apt/sources.list.d/falcosecurity.list
+        sudo apt-get update
+        sudo apt-get install -y falco
+        
+        # Validate custom Falco rules if they exist
+        if [[ -f "infrastructure/security/falco-rules.yaml" ]]; then
+          falco --validate infrastructure/security/falco-rules.yaml
+        fi
+    
+    - name: Generate runtime security policies
+      run: |
+        mkdir -p security-policies
+        
+        # Generate OPA policies for admission control
+        cat > security-policies/admission-control.rego << 'EOF'
+        package kubernetes.admission
+        
+        deny[msg] {
+            input.request.kind.kind == "Pod"
+            input.request.object.spec.securityContext.runAsRoot == true
+            msg := "Containers must not run as root"
+        }
+        
+        deny[msg] {
+            input.request.kind.kind == "Pod"
+            input.request.object.spec.containers[_].securityContext.privileged == true
+            msg := "Privileged containers are not allowed"
+        }
+        
+        deny[msg] {
+            input.request.kind.kind == "Pod"
+            input.request.object.spec.containers[_].image
+            not starts_with(input.request.object.spec.containers[_].image, "ghcr.io/nano-banana/")
+            msg := "Only approved container registries are allowed"
+        }
+        EOF
+        
+        echo "✅ Runtime security policies generated"
+    
+    - name: Upload security policies
+      uses: actions/upload-artifact@v3
+      with:
+        name: security-policies
+        path: security-policies/
+        retention-days: 90
+
+  # Security report generation and notification
+  security-report:
+    runs-on: ubuntu-latest
+    needs: [secret-scan, dependency-scan, container-scan, infrastructure-scan, sast-scan]
+    if: always() && needs.setup.outputs.should_scan == 'true'
+    timeout-minutes: 10
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Download all scan results
+      uses: actions/download-artifact@v3
+      with:
+        path: scan-results/
+    
+    - name: Generate security report
+      run: |
+        cat > generate_report.py << 'EOF'
+        import json
+        import os
+        from datetime import datetime
+        
+        def load_json_file(filepath):
+            try:
+                with open(filepath, 'r') as f:
+                    return json.load(f)
+            except (FileNotFoundError, json.JSONDecodeError):
+                return {}
+        
+        def count_vulnerabilities(data, severity_key='severity'):
+            counts = {'CRITICAL': 0, 'HIGH': 0, 'MEDIUM': 0, 'LOW': 0}
+            if isinstance(data, list):
+                for item in data:
+                    severity = item.get(severity_key, '').upper()
+                    if severity in counts:
+                        counts[severity] += 1
+            return counts
+        
+        # Initialize report
+        report = {
+            'scan_id': os.getenv('GITHUB_SHA', 'unknown')[:8],
+            'timestamp': datetime.now().isoformat(),
+            'repository': os.getenv('GITHUB_REPOSITORY', 'nano-banana-app'),
+            'branch': os.getenv('GITHUB_REF_NAME', 'unknown'),
+            'scans': {}
+        }
+        
+        # Process dependency scan results
+        for component in ['backend', 'mobile']:
+            npm_audit_file = f'scan-results/dependency-scan-{component}/npm-audit-{component}.json'
+            if os.path.exists(npm_audit_file):
+                npm_data = load_json_file(npm_audit_file)
+                vulnerabilities = npm_data.get('vulnerabilities', {})
+                report['scans'][f'dependencies-{component}'] = {
+                    'total_vulnerabilities': len(vulnerabilities),
+                    'by_severity': count_vulnerabilities([
+                        {'severity': v.get('severity', 'unknown')} 
+                        for v in vulnerabilities.values()
+                    ])
+                }
+        
+        # Process container scan results
+        grype_file = 'scan-results/container-scan-results/grype-results.json'
+        if os.path.exists(grype_file):
+            grype_data = load_json_file(grype_file)
+            matches = grype_data.get('matches', [])
+            report['scans']['container'] = {
+                'total_vulnerabilities': len(matches),
+                'by_severity': count_vulnerabilities(matches, 'vulnerability.severity')
+            }
+        
+        # Calculate overall risk score
+        total_critical = sum(scan.get('by_severity', {}).get('CRITICAL', 0) for scan in report['scans'].values())
+        total_high = sum(scan.get('by_severity', {}).get('HIGH', 0) for scan in report['scans'].values())
+        total_medium = sum(scan.get('by_severity', {}).get('MEDIUM', 0) for scan in report['scans'].values())
+        
+        risk_score = (total_critical * 10) + (total_high * 5) + (total_medium * 1)
+        
+        if risk_score > 50:
+            risk_level = 'HIGH'
+        elif risk_score > 20:
+            risk_level = 'MEDIUM'
+        else:
+            risk_level = 'LOW'
+        
+        report['risk_assessment'] = {
+            'score': risk_score,
+            'level': risk_level,
+            'total_critical': total_critical,
+            'total_high': total_high,
+            'total_medium': total_medium
+        }
+        
+        # Generate summary
+        print("🛡️ Security Scan Report")
+        print("=" * 50)
+        print(f"Scan ID: {report['scan_id']}")
+        print(f"Repository: {report['repository']}")
+        print(f"Branch: {report['branch']}")
+        print(f"Timestamp: {report['timestamp']}")
+        print()
+        print("Risk Assessment:")
+        print(f"- Overall Risk Level: {risk_level}")
+        print(f"- Risk Score: {risk_score}")
+        print(f"- Critical Vulnerabilities: {total_critical}")
+        print(f"- High Vulnerabilities: {total_high}")
+        print(f"- Medium Vulnerabilities: {total_medium}")
+        print()
+        
+        # Recommendations
+        if total_critical > 0:
+            print("🚨 IMMEDIATE ACTION REQUIRED:")
+            print("- Critical vulnerabilities detected")
+            print("- Block deployment until resolved")
+        elif total_high > 5:
+            print("⚠️ HIGH PRIORITY:")
+            print("- Multiple high-severity vulnerabilities")
+            print("- Review and remediate before production deployment")
+        elif total_medium > 10:
+            print("📋 MEDIUM PRIORITY:")
+            print("- Multiple medium-severity vulnerabilities")
+            print("- Schedule remediation in next sprint")
+        else:
+            print("✅ GOOD SECURITY POSTURE:")
+            print("- No critical issues detected")
+            print("- Continue monitoring and maintain security practices")
+        
+        # Save report
+        with open('security-report.json', 'w') as f:
+            json.dump(report, f, indent=2)
+        
+        # Set exit code based on risk level
+        if risk_level == 'HIGH' and total_critical > 0:
+            exit(1)  # Fail pipeline for critical vulnerabilities
+        EOF
+        
+        python generate_report.py
+    
+    - name: Upload security report
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: security-report
+        path: security-report.json
+        retention-days: 90
+    
+    - name: Comment PR with security report
+      if: github.event_name == 'pull_request'
+      uses: actions/github-script@v7
+      with:
+        script: |
+          const fs = require('fs');
+          
+          try {
+            const report = JSON.parse(fs.readFileSync('security-report.json', 'utf8'));
+            const risk = report.risk_assessment;
+            
+            const comment = `## 🛡️ Security Scan Results
+            
+            **Risk Level:** ${risk.level}
+            **Risk Score:** ${risk.score}
+            
+            ### Vulnerability Summary
+            - 🔴 Critical: ${risk.total_critical}
+            - 🟠 High: ${risk.total_high}  
+            - 🟡 Medium: ${risk.total_medium}
+            
+            ### Scan Coverage
+            ${Object.keys(report.scans).map(scan => `- ✅ ${scan}`).join('\n')}
+            
+            ${risk.level === 'HIGH' ? '🚨 **Action Required:** Critical vulnerabilities detected. Please review and remediate before merging.' : ''}
+            ${risk.level === 'MEDIUM' ? '⚠️ **Review Recommended:** Multiple vulnerabilities detected. Consider addressing before production.' : ''}
+            ${risk.level === 'LOW' ? '✅ **Good to go:** No critical security issues detected.' : ''}
+            
+            <details>
+            <summary>View detailed results</summary>
+            
+            \`\`\`json
+            ${JSON.stringify(report, null, 2)}
+            \`\`\`
+            </details>
+            `;
+            
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: comment
+            });
+          } catch (error) {
+            console.log('Could not create PR comment:', error);
+          }
+
+  # Automated remediation suggestions
+  auto-remediation:
+    runs-on: ubuntu-latest
+    needs: [security-report]
+    if: always() && needs.security-report.result == 'success'
+    timeout-minutes: 15
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Download security report
+      uses: actions/download-artifact@v3
+      with:
+        name: security-report
+    
+    - name: Generate remediation suggestions
+      run: |
+        # Install npm-audit-resolver for dependency fixes
+        npm install -g npm-audit-resolver npm-check-updates
+        
+        echo "🔧 Security Remediation Suggestions" > remediation.md
+        echo "=================================" >> remediation.md
+        echo "" >> remediation.md
+        
+        # Check for dependency updates
+        if [[ -f "backend/package.json" ]]; then
+          echo "## Backend Dependencies" >> remediation.md
+          echo "" >> remediation.md
+          
+          cd backend
+          ncu --format lines >> ../remediation.md || true
+          
+          echo "" >> ../remediation.md
+          echo "### Auto-fixable vulnerabilities:" >> ../remediation.md
+          npm audit fix --dry-run >> ../remediation.md 2>&1 || true
+          cd ..
+        fi
+        
+        # Docker base image recommendations
+        echo "" >> remediation.md
+        echo "## Container Security" >> remediation.md
+        echo "- Consider using distroless or minimal base images" >> remediation.md
+        echo "- Pin specific image versions instead of 'latest'" >> remediation.md
+        echo "- Enable Docker Content Trust" >> remediation.md
+        echo "- Use multi-stage builds to reduce attack surface" >> remediation.md
+        
+        # Infrastructure recommendations
+        echo "" >> remediation.md
+        echo "## Infrastructure Security" >> remediation.md
+        echo "- Enable GuardDuty for threat detection" >> remediation.md
+        echo "- Configure VPC Flow Logs" >> remediation.md
+        echo "- Enable CloudTrail for API logging" >> remediation.md
+        echo "- Use AWS Secrets Manager for sensitive data" >> remediation.md
+        
+        cat remediation.md
+    
+    - name: Upload remediation suggestions
+      uses: actions/upload-artifact@v3
+      with:
+        name: remediation-suggestions
+        path: remediation.md
+        retention-days: 30

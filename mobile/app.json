@@ -1,0 +1,83 @@
+{
+  "expo": {
+    "name": "TryOn AI",
+    "slug": "tryon-ai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#7B68EE"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.tryonai.ios",
+      "buildNumber": "1",
+      "infoPlist": {
+        "NSCameraUsageDescription": "TryOn AI needs access to your camera to capture photos for virtual try-on experiences.",
+        "NSPhotoLibraryUsageDescription": "TryOn AI needs access to your photo library to save and manage your looks and outfits.",
+        "NSPhotoLibraryAddUsageDescription": "TryOn AI needs permission to save try-on results to your photo library."
+      },
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#7B68EE"
+      },
+      "package": "com.tryonai.android",
+      "versionCode": 1,
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE",
+        "INTERNET",
+        "ACCESS_NETWORK_STATE"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-dev-client",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow TryOn AI to access your camera to capture photos for virtual try-on."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow TryOn AI to access your photos to save try-on results.",
+          "savePhotosPermission": "Allow TryOn AI to save try-on results to your photo library.",
+          "isAccessMediaLocationEnabled": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow TryOn AI to access your photos to select images for try-on analysis."
+        }
+      ]
+    ],
+    "scheme": "tryon-ai",
+    "extra": {
+      "eas": {
+        "projectId": "your-eas-project-id"
+      }
+    },
+    "owner": "tryonai",
+    "privacy": "public",
+    "platforms": ["ios", "android"]
+  }
+}

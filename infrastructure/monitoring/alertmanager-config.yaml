@@ -1,0 +1,311 @@
+# Alertmanager configuration for Nano-Banana App
+# Production-grade alerting with multiple notification channels
+
+global:
+  # Global SMTP configuration
+  smtp_smarthost: 'smtp.gmail.com:587'
+  smtp_from: 'alerts@nano-banana.app'
+  smtp_auth_username: 'alerts@nano-banana.app'
+  smtp_auth_password: '${SMTP_PASSWORD}'
+  smtp_auth_identity: 'alerts@nano-banana.app'
+  
+  # Slack webhook URL
+  slack_api_url: '${SLACK_WEBHOOK_URL}'
+  
+  # PagerDuty integration key
+  pagerduty_url: 'https://events.pagerduty.com/v2/enqueue'
+
+# Templates for alert formatting
+templates:
+  - '/etc/alertmanager/templates/*.tmpl'
+
+# Route configuration
+route:
+  # Default receiver
+  receiver: 'default'
+  
+  # Group alerts by cluster and alertname
+  group_by: ['cluster', 'alertname']
+  
+  # Wait time before sending initial notification
+  group_wait: 30s
+  
+  # Wait time before sending additional alerts for the same group
+  group_interval: 5m
+  
+  # Wait time before resending alerts
+  repeat_interval: 12h
+  
+  # Routes for different alert types
+  routes:
+    # Critical alerts go to PagerDuty and Slack
+    - match:
+        severity: critical
+      receiver: 'critical-alerts'
+      group_wait: 10s
+      group_interval: 1m
+      repeat_interval: 1h
+      continue: true
+    
+    # API-specific alerts
+    - match_re:
+        alertname: '^API.*'
+      receiver: 'api-team'
+      group_by: ['alertname', 'instance']
+      continue: true
+    
+    # Worker-specific alerts
+    - match_re:
+        alertname: '^Worker.*'
+      receiver: 'backend-team'
+      group_by: ['alertname', 'job']
+      continue: true
+    
+    # Infrastructure alerts
+    - match:
+        team: devops
+      receiver: 'devops-team'
+      group_by: ['alertname', 'instance']
+      continue: true
+    
+    # Business hours routing (9 AM - 6 PM UTC)
+    - match:
+        severity: warning
+      receiver: 'business-hours'
+      group_interval: 10m
+      repeat_interval: 4h
+      active_time_intervals:
+        - business-hours
+    
+    # Off-hours routing
+    - match:
+        severity: warning
+      receiver: 'off-hours'
+      group_interval: 30m
+      repeat_interval: 24h
+      active_time_intervals:
+        - off-hours
+
+# Time intervals
+time_intervals:
+  - name: business-hours
+    time_intervals:
+      - times:
+        - start_time: '09:00'
+          end_time: '18:00'
+        weekdays: ['monday:friday']
+  
+  - name: off-hours
+    time_intervals:
+      - times:
+        - start_time: '18:01'
+          end_time: '08:59'
+        weekdays: ['monday:friday']
+      - weekdays: ['saturday', 'sunday']
+
+# Inhibit rules - prevent spam from related alerts
+inhibit_rules:
+  # If cluster is down, inhibit all other alerts from that cluster
+  - source_match:
+      alertname: 'ClusterDown'
+    target_match:
+      cluster: '.*'
+    equal: ['cluster']
+  
+  # If API is down, inhibit high response time alerts
+  - source_match:
+      alertname: 'APIServiceDown'
+    target_match:
+      alertname: 'APIHighResponseTime'
+    equal: ['instance']
+  
+  # If node is down, inhibit all alerts from that node
+  - source_match:
+      alertname: 'NodeDown'
+    target_match_re:
+      alertname: '^(High.*|Disk.*)'
+    equal: ['instance']
+
+# Receivers configuration
+receivers:
+  # Default receiver
+  - name: 'default'
+    slack_configs:
+      - api_url: '${SLACK_WEBHOOK_URL}'
+        channel: '#alerts'
+        title: 'Nano-Banana Alert'
+        text: |
+          {{ range .Alerts }}
+          *Alert:* {{ .Annotations.summary }}
+          *Description:* {{ .Annotations.description }}
+          *Details:*
+          {{ range .Labels.SortedPairs }} • *{{ .Name }}:* `{{ .Value }}`
+          {{ end }}
+          {{ end }}
+        color: '{{ if eq .Status "firing" }}danger{{ else }}good{{ end }}'
+        actions:
+          - type: button
+            text: 'View in Grafana'
+            url: 'https://grafana.nano-banana.app'
+          - type: button
+            text: 'Runbook'
+            url: 'https://docs.nano-banana.app/runbooks/{{ .GroupLabels.alertname }}'
+  
+  # Critical alerts - PagerDuty + Slack + Email
+  - name: 'critical-alerts'
+    pagerduty_configs:
+      - service_key: '${PAGERDUTY_SERVICE_KEY}'
+        description: |
+          {{ range .Alerts }}
+          {{ .Annotations.summary }}
+          {{ end }}
+        details:
+          cluster: '{{ .GroupLabels.cluster }}'
+          firing: '{{ .Alerts.Firing | len }}'
+          resolved: '{{ .Alerts.Resolved | len }}'
+        links:
+          - href: 'https://grafana.nano-banana.app'
+            text: 'Grafana Dashboard'
+          - href: 'https://docs.nano-banana.app/runbooks/{{ .GroupLabels.alertname }}'
+            text: 'Runbook'
+    
+    slack_configs:
+      - api_url: '${SLACK_WEBHOOK_URL}'
+        channel: '#critical-alerts'
+        title: '🚨 CRITICAL ALERT 🚨'
+        text: |
+          {{ range .Alerts }}
+          *Alert:* {{ .Annotations.summary }}
+          *Description:* {{ .Annotations.description }}
+          *Severity:* CRITICAL
+          *Time:* {{ .StartsAt.Format "2006-01-02 15:04:05 UTC" }}
+          {{ end }}
+        color: 'danger'
+        actions:
+          - type: button
+            text: 'Acknowledge in PagerDuty'
+            url: 'https://nano-banana.pagerduty.com'
+          - type: button
+            text: 'View Grafana'
+            url: 'https://grafana.nano-banana.app'
+    
+    email_configs:
+      - to: 'oncall@nano-banana.app'
+        subject: '[CRITICAL] Nano-Banana Alert: {{ .GroupLabels.alertname }}'
+        body: |
+          {{ range .Alerts }}
+          Alert: {{ .Annotations.summary }}
+          
+          Description: {{ .Annotations.description }}
+          
+          Labels:
+          {{ range .Labels.SortedPairs }}  {{ .Name }}: {{ .Value }}
+          {{ end }}
+          
+          Time: {{ .StartsAt.Format "2006-01-02 15:04:05 UTC" }}
+          
+          Grafana: https://grafana.nano-banana.app
+          Runbook: https://docs.nano-banana.app/runbooks/{{ .Labels.alertname }}
+          {{ end }}
+  
+  # API team alerts
+  - name: 'api-team'
+    slack_configs:
+      - api_url: '${SLACK_WEBHOOK_URL}'
+        channel: '#api-team'
+        title: 'API Alert - {{ .GroupLabels.alertname }}'
+        text: |
+          {{ range .Alerts }}
+          *Summary:* {{ .Annotations.summary }}
+          *Description:* {{ .Annotations.description }}
+          *Instance:* {{ .Labels.instance }}
+          *Endpoint:* {{ .Labels.route | default "N/A" }}
+          {{ end }}
+        color: '{{ if eq .Status "firing" }}warning{{ else }}good{{ end }}'
+    
+    email_configs:
+      - to: 'api-team@nano-banana.app'
+        subject: '[API] {{ .GroupLabels.alertname }} - {{ .Status }}'
+        body: |
+          API Alert Details:
+          
+          {{ range .Alerts }}
+          Summary: {{ .Annotations.summary }}
+          Description: {{ .Annotations.description }}
+          Instance: {{ .Labels.instance }}
+          Started: {{ .StartsAt.Format "2006-01-02 15:04:05 UTC" }}
+          {{ if .EndsAt }}Ended: {{ .EndsAt.Format "2006-01-02 15:04:05 UTC" }}{{ end }}
+          {{ end }}
+  
+  # Backend team alerts
+  - name: 'backend-team'
+    slack_configs:
+      - api_url: '${SLACK_WEBHOOK_URL}'
+        channel: '#backend-team'
+        title: 'Worker Alert - {{ .GroupLabels.alertname }}'
+        text: |
+          {{ range .Alerts }}
+          *Summary:* {{ .Annotations.summary }}
+          *Description:* {{ .Annotations.description }}
+          *Job:* {{ .Labels.job }}
+          *Worker Type:* {{ .Labels.worker_type | default "N/A" }}
+          {{ end }}
+        color: '{{ if eq .Status "firing" }}warning{{ else }}good{{ end }}'
+  
+  # DevOps team alerts
+  - name: 'devops-team'
+    slack_configs:
+      - api_url: '${SLACK_WEBHOOK_URL}'
+        channel: '#devops'
+        title: 'Infrastructure Alert - {{ .GroupLabels.alertname }}'
+        text: |
+          {{ range .Alerts }}
+          *Summary:* {{ .Annotations.summary }}
+          *Description:* {{ .Annotations.description }}
+          *Instance:* {{ .Labels.instance }}
+          *Cluster:* {{ .Labels.cluster }}
+          {{ end }}
+        color: '{{ if eq .Status "firing" }}warning{{ else }}good{{ end }}'
+    
+    email_configs:
+      - to: 'devops@nano-banana.app'
+        subject: '[INFRA] {{ .GroupLabels.alertname }} - {{ .Status }}'
+        body: |
+          Infrastructure Alert:
+          
+          {{ range .Alerts }}
+          Summary: {{ .Annotations.summary }}
+          Description: {{ .Annotations.description }}
+          Instance: {{ .Labels.instance }}
+          Cluster: {{ .Labels.cluster }}
+          Started: {{ .StartsAt.Format "2006-01-02 15:04:05 UTC" }}
+          {{ end }}
+  
+  # Business hours notifications
+  - name: 'business-hours'
+    slack_configs:
+      - api_url: '${SLACK_WEBHOOK_URL}'
+        channel: '#alerts'
+        title: 'Nano-Banana Alert (Business Hours)'
+        text: |
+          {{ range .Alerts }}
+          *Alert:* {{ .Annotations.summary }}
+          *Severity:* {{ .Labels.severity }}
+          *Time:* {{ .StartsAt.Format "15:04 UTC" }}
+          {{ end }}
+  
+  # Off-hours notifications (less frequent)
+  - name: 'off-hours'
+    email_configs:
+      - to: 'alerts-digest@nano-banana.app'
+        subject: '[OFF-HOURS] Nano-Banana Alert Digest'
+        body: |
+          Off-hours alert digest:
+          
+          {{ range .Alerts }}
+          {{ .Annotations.summary }}
+          Started: {{ .StartsAt.Format "2006-01-02 15:04:05 UTC" }}
+          {{ end }}
+
+# Silence configuration (optional)
+# You can add silences via API or web UI

@@ -1,0 +1,163 @@
+{
+  "cli": {
+    "version": ">= 5.9.1",
+    "promptToConfigurePushNotifications": false
+  },
+  "build": {
+    "base": {
+      "node": "18.18.0",
+      "ios": {
+        "resourceClass": "m1-medium"
+      },
+      "android": {
+        "resourceClass": "medium"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.nano-banana.app"
+      }
+    },
+    "development": {
+      "extends": "base",
+      "developmentClient": true,
+      "distribution": "internal",
+      "ios": {
+        "simulator": true,
+        "buildConfiguration": "Debug",
+        "credentialsSource": "local"
+      },
+      "android": {
+        "buildType": "apk",
+        "gradleCommand": ":app:assembleDebug",
+        "credentialsSource": "local"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "http://localhost:3000",
+        "EXPO_PUBLIC_ENV": "development",
+        "SENTRY_ENVIRONMENT": "development"
+      },
+      "cache": {
+        "key": "dev-{{ checksum \"package-lock.json\" }}",
+        "paths": ["node_modules/**/*"]
+      }
+    },
+    "staging": {
+      "extends": "base",
+      "distribution": "internal",
+      "ios": {
+        "buildConfiguration": "Release",
+        "credentialsSource": "remote",
+        "autoIncrement": "buildNumber"
+      },
+      "android": {
+        "buildType": "app-bundle",
+        "gradleCommand": ":app:bundleRelease",
+        "credentialsSource": "remote",
+        "autoIncrement": "versionCode"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://staging-api.nano-banana.app",
+        "EXPO_PUBLIC_ENV": "staging",
+        "SENTRY_ENVIRONMENT": "staging",
+        "SENTRY_DSN": "$SENTRY_DSN_STAGING"
+      },
+      "cache": {
+        "key": "staging-{{ checksum \"package-lock.json\" }}",
+        "paths": ["node_modules/**/*"]
+      }
+    },
+    "production": {
+      "extends": "base",
+      "ios": {
+        "buildConfiguration": "Release",
+        "credentialsSource": "remote",
+        "autoIncrement": "buildNumber",
+        "bundleIdentifier": "com.nanobana.app",
+        "provisioningProfileSpecifier": "Nano Banana App Store",
+        "image": "latest"
+      },
+      "android": {
+        "buildType": "app-bundle",
+        "gradleCommand": ":app:bundleRelease",
+        "credentialsSource": "remote",
+        "autoIncrement": "versionCode"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.nano-banana.app",
+        "EXPO_PUBLIC_ENV": "production",
+        "SENTRY_ENVIRONMENT": "production",
+        "SENTRY_DSN": "$SENTRY_DSN_PROD",
+        "EXPO_PUBLIC_STRIPE_KEY": "$STRIPE_PUBLISHABLE_KEY_PROD",
+        "EXPO_PUBLIC_REVENUECAT_KEY": "$REVENUECAT_KEY_PROD"
+      },
+      "cache": {
+        "key": "prod-{{ checksum \"package-lock.json\" }}",
+        "paths": ["node_modules/**/*"]
+      }
+    },
+    "preview": {
+      "extends": "production",
+      "distribution": "internal",
+      "ios": {
+        "buildConfiguration": "Release",
+        "enterpriseProvisioning": "adhoc"
+      },
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.nano-banana.app",
+        "EXPO_PUBLIC_ENV": "preview"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "appleId": "your-apple-id@example.com",
+        "ascAppId": "1234567890",
+        "appleTeamId": "YOUR_TEAM_ID",
+        "language": "en-US",
+        "companyName": "Nano Banana Inc",
+        "appName": "Nano Banana"
+      },
+      "android": {
+        "track": "production",
+        "releaseStatus": "completed",
+        "changesNotSentForReview": false,
+        "serviceAccountKeyPath": "./google-play-service-account.json"
+      }
+    },
+    "staging": {
+      "ios": {
+        "appleId": "your-apple-id@example.com",
+        "ascAppId": "1234567890",
+        "appleTeamId": "YOUR_TEAM_ID"
+      },
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft",
+        "serviceAccountKeyPath": "./google-play-service-account.json"
+      }
+    }
+  },
+  "update": {
+    "production": {
+      "channel": "production",
+      "runtimeVersion": {
+        "policy": "appVersion"
+      }
+    },
+    "staging": {
+      "channel": "staging",
+      "runtimeVersion": {
+        "policy": "nativeVersion"
+      }
+    },
+    "development": {
+      "channel": "development",
+      "runtimeVersion": {
+        "policy": "fingerprint"
+      }
+    }
+  }
+}

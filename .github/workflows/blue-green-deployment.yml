@@ -1,0 +1,620 @@
+# Blue-Green Deployment Pipeline for Nano-Banana App
+# Zero-downtime deployments with automated rollback and testing
+
+name: Blue-Green Deployment
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'infrastructure/kubernetes/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend/**'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+      force_deploy:
+        description: 'Force deployment without checks'
+        required: false
+        default: false
+        type: boolean
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REPOSITORY: nano-banana-app
+  EKS_CLUSTER: nano-banana-production
+  DEPLOYMENT_TIMEOUT: 900s
+  HEALTH_CHECK_TIMEOUT: 300s
+  
+concurrency:
+  group: deployment-${{ github.ref }}-${{ inputs.environment || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  # Pre-deployment validation
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      should_deploy: ${{ steps.check.outputs.should_deploy }}
+      image_tag: ${{ steps.meta.outputs.tags }}
+      deployment_id: ${{ steps.id.outputs.deployment_id }}
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 2
+    
+    - name: Generate deployment ID
+      id: id
+      run: echo "deployment_id=deploy-$(date +%Y%m%d-%H%M%S)-${GITHUB_SHA:0:8}" >> $GITHUB_OUTPUT
+    
+    - name: Check if deployment needed
+      id: check
+      run: |
+        if [[ "${{ github.event_name }}" == "workflow_dispatch" ]] || [[ "${{ inputs.force_deploy }}" == "true" ]]; then
+          echo "should_deploy=true" >> $GITHUB_OUTPUT
+          echo "Manual deployment triggered"
+        elif git diff --name-only HEAD^ HEAD | grep -E "(backend/|infrastructure/kubernetes/)" > /dev/null; then
+          echo "should_deploy=true" >> $GITHUB_OUTPUT
+          echo "Changes detected in backend or k8s config"
+        else
+          echo "should_deploy=false" >> $GITHUB_OUTPUT
+          echo "No relevant changes detected"
+        fi
+    
+    - name: Extract metadata
+      id: meta
+      uses: docker/metadata-action@v5
+      with:
+        images: ${{ env.ECR_REPOSITORY }}
+        tags: |
+          type=ref,event=branch
+          type=ref,event=pr
+          type=sha,prefix={{branch}}-
+          type=raw,value=latest,enable={{is_default_branch}}
+    
+    - name: Validate Kubernetes manifests
+      if: steps.check.outputs.should_deploy == 'true'
+      run: |
+        # Install kubeval
+        wget https://github.com/instrumenta/kubeval/releases/latest/download/kubeval-linux-amd64.tar.gz
+        tar xf kubeval-linux-amd64.tar.gz
+        sudo mv kubeval /usr/local/bin
+        
+        # Validate manifests
+        find infrastructure/kubernetes -name "*.yaml" -exec kubeval {} \;
+        echo "✅ Kubernetes manifests validation passed"
+
+  # Security and quality checks
+  security-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: validate
+    if: needs.validate.outputs.should_deploy == 'true'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Run Trivy vulnerability scanner
+      uses: aquasecurity/trivy-action@master
+      with:
+        scan-type: 'fs'
+        scan-ref: './backend'
+        format: 'sarif'
+        output: 'trivy-results.sarif'
+        severity: 'CRITICAL,HIGH'
+        exit-code: '1'
+    
+    - name: Upload Trivy scan results
+      uses: github/codeql-action/upload-sarif@v3
+      if: always()
+      with:
+        sarif_file: 'trivy-results.sarif'
+    
+    - name: Dependency check
+      run: |
+        cd backend
+        npm audit --audit-level moderate
+        npm outdated || true
+        echo "✅ Security scan completed"
+
+  # Build and test
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [validate, security-scan]
+    if: needs.validate.outputs.should_deploy == 'true'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+        cache: 'npm'
+        cache-dependency-path: 'backend/package-lock.json'
+    
+    - name: Install dependencies
+      working-directory: ./backend
+      run: npm ci
+    
+    - name: Run tests
+      working-directory: ./backend
+      run: |
+        npm run test
+        npm run test:coverage
+    
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v3
+      with:
+        directory: ./backend/coverage/
+        flags: backend
+        name: nano-banana-backend
+    
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.AWS_REGION }}
+    
+    - name: Login to Amazon ECR
+      id: login-ecr
+      uses: aws-actions/amazon-ecr-login@v2
+    
+    - name: Build and tag Docker image
+      env:
+        ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        IMAGE_TAG: ${{ needs.validate.outputs.deployment_id }}
+      run: |
+        cd backend
+        
+        # Multi-stage build with build args
+        docker build \
+          --target production \
+          --build-arg BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ) \
+          --build-arg VCS_REF=${GITHUB_SHA} \
+          --build-arg VERSION=${IMAGE_TAG} \
+          --tag ${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG} \
+          --tag ${ECR_REGISTRY}/${ECR_REPOSITORY}:latest \
+          .
+        
+        echo "Built image: ${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}"
+    
+    - name: Run container security scan
+      env:
+        ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        IMAGE_TAG: ${{ needs.validate.outputs.deployment_id }}
+      run: |
+        # Scan the built image
+        docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+          aquasec/trivy image --severity HIGH,CRITICAL \
+          ${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}
+    
+    - name: Push image to ECR
+      env:
+        ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        IMAGE_TAG: ${{ needs.validate.outputs.deployment_id }}
+      run: |
+        docker push ${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}
+        docker push ${ECR_REGISTRY}/${ECR_REPOSITORY}:latest
+        echo "✅ Image pushed successfully"
+
+  # Blue-Green deployment
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [validate, build]
+    if: needs.validate.outputs.should_deploy == 'true'
+    environment: ${{ inputs.environment || 'staging' }}
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.AWS_REGION }}
+    
+    - name: Update kubeconfig
+      run: |
+        aws eks update-kubeconfig --region $AWS_REGION --name $EKS_CLUSTER
+        kubectl version --client
+    
+    - name: Install kubectl and helm
+      run: |
+        # kubectl
+        curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+        chmod +x kubectl
+        sudo mv kubectl /usr/local/bin/
+        
+        # helm
+        curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+    
+    - name: Determine current active environment
+      id: current
+      run: |
+        # Check which environment is currently active based on service selector
+        CURRENT_ENV=$(kubectl get service nano-banana-api -n nano-banana -o jsonpath='{.spec.selector.environment}' 2>/dev/null || echo "blue")
+        
+        # Determine next environment
+        if [[ "$CURRENT_ENV" == "blue" ]]; then
+          NEXT_ENV="green"
+        else
+          NEXT_ENV="blue"
+        fi
+        
+        echo "current_env=$CURRENT_ENV" >> $GITHUB_OUTPUT
+        echo "next_env=$NEXT_ENV" >> $GITHUB_OUTPUT
+        echo "🔵🟢 Current: $CURRENT_ENV, Deploying to: $NEXT_ENV"
+    
+    - name: Create namespace if not exists
+      run: |
+        kubectl create namespace nano-banana --dry-run=client -o yaml | kubectl apply -f -
+    
+    - name: Deploy to inactive environment
+      env:
+        ECR_REGISTRY: ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com
+        IMAGE_TAG: ${{ needs.validate.outputs.deployment_id }}
+        DEPLOY_ENV: ${{ steps.current.outputs.next_env }}
+      run: |
+        echo "🚀 Deploying to $DEPLOY_ENV environment..."
+        
+        # Create deployment manifest
+        cat > deployment-$DEPLOY_ENV.yaml << EOF
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: nano-banana-api-$DEPLOY_ENV
+          namespace: nano-banana
+          labels:
+            app: nano-banana-api
+            environment: $DEPLOY_ENV
+            deployment-id: ${{ needs.validate.outputs.deployment_id }}
+        spec:
+          replicas: 3
+          strategy:
+            type: RollingUpdate
+            rollingUpdate:
+              maxSurge: 1
+              maxUnavailable: 0
+          selector:
+            matchLabels:
+              app: nano-banana-api
+              environment: $DEPLOY_ENV
+          template:
+            metadata:
+              labels:
+                app: nano-banana-api
+                environment: $DEPLOY_ENV
+                deployment-id: ${{ needs.validate.outputs.deployment_id }}
+              annotations:
+                prometheus.io/scrape: "true"
+                prometheus.io/port: "9090"
+                prometheus.io/path: "/metrics"
+            spec:
+              containers:
+              - name: api
+                image: ${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}
+                ports:
+                - containerPort: 3000
+                  name: http
+                - containerPort: 9090
+                  name: metrics
+                env:
+                - name: NODE_ENV
+                  value: "production"
+                - name: PORT
+                  value: "3000"
+                - name: DEPLOYMENT_ENV
+                  value: "$DEPLOY_ENV"
+                - name: DEPLOYMENT_ID
+                  value: "${{ needs.validate.outputs.deployment_id }}"
+                envFrom:
+                - secretRef:
+                    name: nano-banana-secrets
+                resources:
+                  requests:
+                    cpu: 500m
+                    memory: 1Gi
+                  limits:
+                    cpu: 1000m
+                    memory: 2Gi
+                livenessProbe:
+                  httpGet:
+                    path: /health
+                    port: 3000
+                  initialDelaySeconds: 60
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+                readinessProbe:
+                  httpGet:
+                    path: /health/ready
+                    port: 3000
+                  initialDelaySeconds: 30
+                  periodSeconds: 5
+                  timeoutSeconds: 3
+                  successThreshold: 1
+                  failureThreshold: 3
+                lifecycle:
+                  preStop:
+                    exec:
+                      command: ["/bin/sh", "-c", "sleep 15"]
+        EOF
+        
+        # Apply deployment
+        kubectl apply -f deployment-$DEPLOY_ENV.yaml
+        
+        # Wait for rollout to complete
+        kubectl rollout status deployment/nano-banana-api-$DEPLOY_ENV -n nano-banana --timeout=$DEPLOYMENT_TIMEOUT
+        
+        echo "✅ Deployment to $DEPLOY_ENV completed"
+    
+    - name: Create temporary service for testing
+      id: test-service
+      env:
+        DEPLOY_ENV: ${{ steps.current.outputs.next_env }}
+      run: |
+        # Create temporary service for testing new deployment
+        cat > service-test-$DEPLOY_ENV.yaml << EOF
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: nano-banana-api-test-$DEPLOY_ENV
+          namespace: nano-banana
+          labels:
+            app: nano-banana-api
+            environment: $DEPLOY_ENV
+            temporary: "true"
+        spec:
+          type: ClusterIP
+          ports:
+          - port: 80
+            targetPort: 3000
+            protocol: TCP
+            name: http
+          selector:
+            app: nano-banana-api
+            environment: $DEPLOY_ENV
+        EOF
+        
+        kubectl apply -f service-test-$DEPLOY_ENV.yaml
+        
+        # Get service endpoint for testing
+        SERVICE_IP=$(kubectl get service nano-banana-api-test-$DEPLOY_ENV -n nano-banana -o jsonpath='{.spec.clusterIP}')
+        echo "test_service_ip=$SERVICE_IP" >> $GITHUB_OUTPUT
+        echo "🧪 Test service created: $SERVICE_IP"
+    
+    - name: Run health checks and smoke tests
+      env:
+        DEPLOY_ENV: ${{ steps.current.outputs.next_env }}
+        TEST_SERVICE_IP: ${{ steps.test-service.outputs.test_service_ip }}
+      timeout-minutes: 10
+      run: |
+        echo "🏥 Running health checks for $DEPLOY_ENV environment..."
+        
+        # Function to run health check
+        health_check() {
+          local endpoint=$1
+          local max_attempts=60
+          local attempt=1
+          
+          while [[ $attempt -le $max_attempts ]]; do
+            echo "Health check attempt $attempt/$max_attempts..."
+            
+            if kubectl run health-check-$RANDOM --rm -i --restart=Never --image=curlimages/curl:latest -- \
+              curl -f -s --max-time 10 "http://$TEST_SERVICE_IP/health" > /dev/null 2>&1; then
+              echo "✅ Health check passed"
+              return 0
+            fi
+            
+            echo "Health check failed, retrying in 5 seconds..."
+            sleep 5
+            ((attempt++))
+          done
+          
+          echo "❌ Health check failed after $max_attempts attempts"
+          return 1
+        }
+        
+        # Run health check
+        health_check "$TEST_SERVICE_IP"
+        
+        # Run smoke tests
+        echo "🧪 Running smoke tests..."
+        
+        # Test API endpoints
+        kubectl run smoke-test-$RANDOM --rm -i --restart=Never --image=curlimages/curl:latest -- \
+          curl -f -s --max-time 10 "http://$TEST_SERVICE_IP/api/health" || exit 1
+        
+        # Test metrics endpoint
+        kubectl run metrics-test-$RANDOM --rm -i --restart=Never --image=curlimages/curl:latest -- \
+          curl -f -s --max-time 10 "http://$TEST_SERVICE_IP:9090/metrics" || exit 1
+        
+        echo "✅ All smoke tests passed"
+    
+    - name: Run load test
+      env:
+        DEPLOY_ENV: ${{ steps.current.outputs.next_env }}
+        TEST_SERVICE_IP: ${{ steps.test-service.outputs.test_service_ip }}
+      timeout-minutes: 5
+      run: |
+        echo "📊 Running load test..."
+        
+        # Simple load test using curl in parallel
+        kubectl run load-test --rm -i --restart=Never --image=alpine:latest -- \
+          sh -c "
+            apk add --no-cache curl &&
+            for i in \$(seq 1 50); do
+              (curl -f -s --max-time 10 http://$TEST_SERVICE_IP/health > /dev/null && echo 'Request \$i: OK') &
+            done &&
+            wait &&
+            echo '✅ Load test completed'
+          " || exit 1
+    
+    - name: Switch traffic to new environment
+      env:
+        CURRENT_ENV: ${{ steps.current.outputs.current_env }}
+        NEXT_ENV: ${{ steps.current.outputs.next_env }}
+      run: |
+        echo "🔄 Switching traffic from $CURRENT_ENV to $NEXT_ENV..."
+        
+        # Update main service to point to new environment
+        kubectl patch service nano-banana-api -n nano-banana -p \
+          '{"spec":{"selector":{"environment":"'$NEXT_ENV'"}}}'
+        
+        # Verify the switch
+        ACTUAL_ENV=$(kubectl get service nano-banana-api -n nano-banana -o jsonpath='{.spec.selector.environment}')
+        if [[ "$ACTUAL_ENV" == "$NEXT_ENV" ]]; then
+          echo "✅ Traffic successfully switched to $NEXT_ENV"
+        else
+          echo "❌ Traffic switch failed - actual: $ACTUAL_ENV, expected: $NEXT_ENV"
+          exit 1
+        fi
+        
+        # Add deployment annotation
+        kubectl annotate service nano-banana-api -n nano-banana \
+          deployment.kubernetes.io/switched-at="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+          deployment.kubernetes.io/previous-env="$CURRENT_ENV" \
+          deployment.kubernetes.io/current-env="$NEXT_ENV" \
+          deployment.kubernetes.io/deployment-id="${{ needs.validate.outputs.deployment_id }}" \
+          --overwrite
+    
+    - name: Post-deployment verification
+      env:
+        NEXT_ENV: ${{ steps.current.outputs.next_env }}
+      timeout-minutes: 5
+      run: |
+        echo "🔍 Running post-deployment verification..."
+        
+        # Wait a bit for traffic to settle
+        sleep 30
+        
+        # Check if pods are still healthy
+        kubectl get pods -n nano-banana -l app=nano-banana-api,environment=$NEXT_ENV
+        
+        # Verify all pods are ready
+        kubectl wait --for=condition=ready pod -n nano-banana -l app=nano-banana-api,environment=$NEXT_ENV --timeout=300s
+        
+        # Check service endpoints
+        kubectl get endpoints nano-banana-api -n nano-banana
+        
+        echo "✅ Post-deployment verification passed"
+    
+    - name: Cleanup test resources
+      if: always()
+      env:
+        NEXT_ENV: ${{ steps.current.outputs.next_env }}
+      run: |
+        # Clean up temporary test service
+        kubectl delete service nano-banana-api-test-$NEXT_ENV -n nano-banana --ignore-not-found=true
+        echo "🧹 Cleanup completed"
+    
+    - name: Update deployment status
+      if: success()
+      env:
+        CURRENT_ENV: ${{ steps.current.outputs.current_env }}
+        NEXT_ENV: ${{ steps.current.outputs.next_env }}
+      run: |
+        echo "📊 Deployment Summary:"
+        echo "- Deployment ID: ${{ needs.validate.outputs.deployment_id }}"
+        echo "- Previous Environment: $CURRENT_ENV"
+        echo "- Current Environment: $NEXT_ENV"
+        echo "- Image Tag: ${{ needs.validate.outputs.deployment_id }}"
+        echo "- Status: SUCCESS ✅"
+        
+        # Could send to monitoring/notification system here
+
+  # Cleanup old deployments
+  cleanup:
+    runs-on: ubuntu-latest
+    needs: [deploy]
+    if: always() && needs.deploy.result == 'success'
+    timeout-minutes: 10
+    
+    steps:
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.AWS_REGION }}
+    
+    - name: Update kubeconfig
+      run: aws eks update-kubeconfig --region $AWS_REGION --name $EKS_CLUSTER
+    
+    - name: Cleanup old inactive deployment
+      run: |
+        echo "🧹 Cleaning up old deployments..."
+        
+        # Get current active environment
+        ACTIVE_ENV=$(kubectl get service nano-banana-api -n nano-banana -o jsonpath='{.spec.selector.environment}' 2>/dev/null || echo "")
+        
+        if [[ -n "$ACTIVE_ENV" ]]; then
+          # Determine inactive environment
+          if [[ "$ACTIVE_ENV" == "blue" ]]; then
+            INACTIVE_ENV="green"
+          else
+            INACTIVE_ENV="blue"
+          fi
+          
+          echo "Active: $ACTIVE_ENV, Cleaning up: $INACTIVE_ENV"
+          
+          # Scale down inactive deployment
+          kubectl scale deployment nano-banana-api-$INACTIVE_ENV -n nano-banana --replicas=0 --ignore-not-found=true
+          
+          # Keep the deployment for rollback capability, but scaled to 0
+          echo "✅ Inactive deployment scaled down"
+        fi
+    
+    - name: Cleanup old ECR images
+      run: |
+        echo "🗑️ Cleaning up old ECR images..."
+        
+        # Keep last 10 images, delete older ones
+        aws ecr list-images --repository-name $ECR_REPOSITORY --query 'imageIds[?type(imageTag)!=`null`]' --output text | \
+        tail -n +11 | while read tag; do
+          echo "Deleting old image: $tag"
+          aws ecr batch-delete-image --repository-name $ECR_REPOSITORY --image-ids imageTag=$tag || true
+        done
+        
+        echo "✅ ECR cleanup completed"
+
+  # Notification
+  notify:
+    runs-on: ubuntu-latest
+    needs: [deploy, cleanup]
+    if: always()
+    
+    steps:
+    - name: Send deployment notification
+      env:
+        DEPLOY_STATUS: ${{ needs.deploy.result }}
+        DEPLOYMENT_ID: ${{ needs.validate.outputs.deployment_id }}
+      run: |
+        if [[ "$DEPLOY_STATUS" == "success" ]]; then
+          echo "✅ Deployment successful: $DEPLOYMENT_ID"
+          # Send success notification (Slack, Teams, etc.)
+        else
+          echo "❌ Deployment failed: $DEPLOYMENT_ID"
+          # Send failure notification
+        fi

@@ -1,0 +1,1516 @@
+openapi: 3.0.3
+info:
+  title: Nano-Banana AI Fashion Try-On API
+  description: |
+    A comprehensive API for AI-powered virtual fashion try-on experiences. This API enables users to upload photos, manage wardrobes, and generate realistic AI-powered try-on renders using advanced machine learning models.
+    
+    ## Features
+    - User authentication and management
+    - Photo and wardrobe management
+    - AI-powered virtual try-on generation
+    - Real-time processing status updates
+    - Subscription and payment management
+    - Advanced analytics and insights
+    
+    ## Rate Limits
+    - Free users: 10 renders per day
+    - Premium users: 100 renders per day
+    - API requests: 1000 per hour (standard), 10000 per hour (premium)
+    
+    ## Authentication
+    All endpoints require Bearer token authentication unless otherwise specified.
+    
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: api-support@nanobananafashion.com
+    url: https://docs.nanobananafashion.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  termsOfService: https://nanobananafashion.com/terms
+
+servers:
+  - url: https://api.nanobananafashion.com/v1
+    description: Production server
+  - url: https://staging-api.nanobananafashion.com/v1
+    description: Staging server
+  - url: http://localhost:3000/v1
+    description: Development server
+
+paths:
+  /auth/register:
+    post:
+      tags:
+        - Authentication
+      summary: Register new user
+      description: Create a new user account with email and password
+      operationId: registerUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRegistrationRequest'
+            examples:
+              standard:
+                summary: Standard registration
+                value:
+                  email: "user@example.com"
+                  password: "SecurePass123"
+                  firstName: "John"
+                  lastName: "Doe"
+      responses:
+        '201':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimit'
+
+  /auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: User login
+      description: Authenticate user with email and password
+      operationId: loginUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserLoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /auth/refresh:
+    post:
+      tags:
+        - Authentication
+      summary: Refresh access token
+      description: Generate new access token using refresh token
+      operationId: refreshToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+                  description: Valid refresh token
+              required:
+                - refreshToken
+      responses:
+        '200':
+          description: Token refreshed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/logout:
+    post:
+      tags:
+        - Authentication
+      summary: Logout user
+      description: Invalidate user session and refresh token
+      operationId: logoutUser
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+                  description: Refresh token to invalidate
+      responses:
+        '200':
+          description: Logout successful
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/me:
+    get:
+      tags:
+        - Authentication
+      summary: Get current user profile
+      description: Retrieve authenticated user's profile information
+      operationId: getCurrentUser
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: User profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /user-photos:
+    post:
+      tags:
+        - User Photos
+      summary: Upload user photo
+      description: Upload a user photo for virtual try-on generation
+      operationId: uploadUserPhoto
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: User photo (JPEG, PNG, WebP - max 10MB)
+                metadata:
+                  type: string
+                  description: JSON string containing photo metadata
+                  example: '{"angle":"front","photoType":"full-body","height":170,"isDefault":true}'
+              required:
+                - image
+                - metadata
+      responses:
+        '201':
+          description: Photo uploaded successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPhotoResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+
+    get:
+      tags:
+        - User Photos
+      summary: Get user photos
+      description: Retrieve all user photos with pagination
+      operationId: getUserPhotos
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          description: Page number
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 50
+          description: Items per page
+      responses:
+        '200':
+          description: User photos retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPhotosListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /user-photos/{photoId}:
+    get:
+      tags:
+        - User Photos
+      summary: Get user photo details
+      description: Retrieve specific user photo by ID
+      operationId: getUserPhoto
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: photoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Photo ID
+      responses:
+        '200':
+          description: Photo details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPhotoResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags:
+        - User Photos
+      summary: Delete user photo
+      description: Delete a user photo permanently
+      operationId: deleteUserPhoto
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: photoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Photo ID
+      responses:
+        '200':
+          description: Photo deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /wardrobe:
+    post:
+      tags:
+        - Wardrobe Management
+      summary: Add clothing item to wardrobe
+      description: Upload and add a clothing item to user's virtual wardrobe
+      operationId: addWardrobeItem
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: Clothing item image (JPEG, PNG, WebP - max 10MB)
+                metadata:
+                  type: string
+                  description: JSON string containing item metadata
+                  example: '{"category":"tops","subcategory":"t-shirt","brand":"Nike","color":["white"],"size":"M"}'
+              required:
+                - image
+                - metadata
+      responses:
+        '201':
+          description: Wardrobe item added successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WardrobeItemResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+
+    get:
+      tags:
+        - Wardrobe Management
+      summary: Get wardrobe items
+      description: Retrieve user's wardrobe items with filtering and pagination
+      operationId: getWardrobeItems
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 50
+        - name: category
+          in: query
+          schema:
+            type: string
+            enum: [tops, bottoms, dresses, outerwear, shoes, accessories]
+        - name: brand
+          in: query
+          schema:
+            type: string
+        - name: color
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Wardrobe items retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WardrobeItemsListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /wardrobe/{itemId}:
+    get:
+      tags:
+        - Wardrobe Management
+      summary: Get wardrobe item details
+      description: Retrieve specific wardrobe item by ID
+      operationId: getWardrobeItem
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Wardrobe item retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WardrobeItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags:
+        - Wardrobe Management
+      summary: Update wardrobe item
+      description: Update metadata for a wardrobe item
+      operationId: updateWardrobeItem
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WardrobeItemUpdateRequest'
+      responses:
+        '200':
+          description: Wardrobe item updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WardrobeItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags:
+        - Wardrobe Management
+      summary: Delete wardrobe item
+      description: Remove item from user's wardrobe
+      operationId: deleteWardrobeItem
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Wardrobe item deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /try-on:
+    post:
+      tags:
+        - Virtual Try-On
+      summary: Generate virtual try-on
+      description: Create a new virtual try-on render using AI
+      operationId: createTryOn
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                garment:
+                  type: string
+                  format: binary
+                  description: Garment image file
+                baseLookId:
+                  type: string
+                  format: uuid
+                  description: User photo ID to use as base
+                garmentType:
+                  type: string
+                  enum: [shirt, blouse, dress, pants, jeans, shorts, skirt, jacket, coat, sweater, hoodie, tank_top]
+                style:
+                  type: string
+                  enum: [natural, dramatic, soft, bold]
+                  default: natural
+                lighting:
+                  type: string
+                  enum: [auto, bright, soft, dramatic]
+                  default: auto
+                pose:
+                  type: string
+                  enum: [maintain, adjust, enhance]
+                  default: maintain
+              required:
+                - garment
+                - baseLookId
+                - garmentType
+      responses:
+        '201':
+          description: Try-on generation started successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TryOnResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimit'
+
+    get:
+      tags:
+        - Virtual Try-On
+      summary: Get try-on renders
+      description: Retrieve user's try-on renders with pagination and filtering
+      operationId: getTryOnRenders
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            maximum: 50
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [processing, completed, failed, queued]
+        - name: garmentType
+          in: query
+          schema:
+            type: string
+            enum: [shirt, blouse, dress, pants, jeans, shorts, skirt, jacket, coat, sweater, hoodie, tank_top]
+      responses:
+        '200':
+          description: Try-on renders retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TryOnListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /try-on/{renderId}:
+    get:
+      tags:
+        - Virtual Try-On
+      summary: Get try-on render status
+      description: Retrieve specific try-on render status and result
+      operationId: getTryOnRender
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: renderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Try-on render retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TryOnDetailResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags:
+        - Virtual Try-On
+      summary: Delete try-on render
+      description: Delete a try-on render and associated images
+      operationId: deleteTryOnRender
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: renderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Try-on render deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /receipts/verify:
+    post:
+      tags:
+        - Subscriptions
+      summary: Verify IAP receipt
+      description: Verify In-App Purchase receipt for subscription validation
+      operationId: verifyIAPReceipt
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiptVerificationRequest'
+      responses:
+        '200':
+          description: Receipt verified successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptVerificationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /wardrobe/analytics:
+    get:
+      tags:
+        - Analytics
+      summary: Get wardrobe analytics
+      description: Retrieve analytics and insights about user's wardrobe
+      operationId: getWardrobeAnalytics
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Wardrobe analytics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WardrobeAnalyticsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /recommendations/outfits:
+    post:
+      tags:
+        - Recommendations
+      summary: Get outfit recommendations
+      description: Get AI-powered outfit recommendations based on preferences
+      operationId: getOutfitRecommendations
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OutfitRecommendationRequest'
+      responses:
+        '200':
+          description: Outfit recommendations generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutfitRecommendationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /health:
+    get:
+      tags:
+        - System
+      summary: Health check
+      description: Check API health status
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: healthy
+                  timestamp:
+                    type: string
+                    format: date-time
+                  services:
+                    type: object
+                    properties:
+                      database:
+                        type: string
+                        example: connected
+                      redis:
+                        type: string
+                        example: connected
+                      ai_service:
+                        type: string
+                        example: operational
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from authentication endpoints
+
+  schemas:
+    UserRegistrationRequest:
+      type: object
+      required:
+        - email
+        - password
+        - firstName
+        - lastName
+      properties:
+        email:
+          type: string
+          format: email
+          description: Valid email address
+          example: user@example.com
+        password:
+          type: string
+          minLength: 8
+          description: Password (min 8 chars, must contain uppercase, lowercase, and number)
+          example: SecurePass123
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 50
+          description: User's first name
+          example: John
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 50
+          description: User's last name
+          example: Doe
+
+    UserLoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          example: SecurePass123
+
+    AuthResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Registration successful
+        user:
+          $ref: '#/components/schemas/UserProfile'
+        tokens:
+          $ref: '#/components/schemas/TokenResponse'
+
+    TokenResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          description: JWT access token (expires in 1 hour)
+        refreshToken:
+          type: string
+          description: Refresh token (expires in 7 days)
+
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        firstName:
+          type: string
+        lastName:
+          type: string
+        subscriptionStatus:
+          type: string
+          enum: [free, active, cancelled, expired]
+        subscriptionPlan:
+          type: string
+          enum: [monthly, yearly]
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        lastLoginAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    UserPhotoResponse:
+      type: object
+      properties:
+        photoId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        uploadUrl:
+          type: string
+          format: uri
+          description: Signed URL for photo access
+        thumbnailUrl:
+          type: string
+          format: uri
+          description: Signed URL for thumbnail access
+        processingStatus:
+          type: string
+          enum: [uploading, analyzing, processed, failed]
+        metadata:
+          $ref: '#/components/schemas/PhotoMetadata'
+        photoCount:
+          type: string
+          description: Current photo count (e.g., "3/10")
+        createdAt:
+          type: string
+          format: date-time
+
+    PhotoMetadata:
+      type: object
+      properties:
+        angle:
+          type: string
+          enum: [front, side, back, three-quarter]
+        photoType:
+          type: string
+          enum: [full-body, upper-body, lower-body]
+        height:
+          type: number
+          description: Height in centimeters
+        bodyMeasurements:
+          type: object
+          properties:
+            chest:
+              type: number
+            waist:
+              type: number
+            hips:
+              type: number
+        isDefault:
+          type: boolean
+        poseConfidence:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: AI confidence score for pose detection
+        qualityScore:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Image quality score
+        tags:
+          type: array
+          items:
+            type: string
+
+    UserPhotosListResponse:
+      type: object
+      properties:
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserPhotoResponse'
+        pagination:
+          $ref: '#/components/schemas/PaginationInfo'
+
+    WardrobeItemResponse:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        wardrobeId:
+          type: string
+          format: uuid
+        uploadUrl:
+          type: string
+          format: uri
+        thumbnailUrl:
+          type: string
+          format: uri
+        processingStatus:
+          type: string
+          enum: [uploading, extracting_features, processed, failed]
+        metadata:
+          $ref: '#/components/schemas/WardrobeItemMetadata'
+        compatibilityScore:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Compatibility score with user's profile
+        createdAt:
+          type: string
+          format: date-time
+
+    WardrobeItemMetadata:
+      type: object
+      properties:
+        category:
+          type: string
+          enum: [tops, bottoms, dresses, outerwear, shoes, accessories]
+        subcategory:
+          type: string
+        brand:
+          type: string
+        productName:
+          type: string
+        color:
+          type: array
+          items:
+            type: string
+        pattern:
+          type: string
+          enum: [solid, striped, floral, checkered, print, abstract]
+        material:
+          type: string
+        size:
+          type: string
+          enum: [XS, S, M, L, XL, XXL]
+        price:
+          type: number
+          format: float
+        purchaseLink:
+          type: string
+          format: uri
+        occasion:
+          type: array
+          items:
+            type: string
+        season:
+          type: array
+          items:
+            type: string
+            enum: [spring, summer, fall, winter]
+        tags:
+          type: array
+          items:
+            type: string
+        aiExtractedFeatures:
+          type: object
+          description: Features automatically extracted by AI
+
+    WardrobeItemUpdateRequest:
+      type: object
+      properties:
+        brand:
+          type: string
+        productName:
+          type: string
+        price:
+          type: number
+          format: float
+        purchaseLink:
+          type: string
+          format: uri
+        tags:
+          type: array
+          items:
+            type: string
+
+    WardrobeItemsListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WardrobeItemResponse'
+        pagination:
+          $ref: '#/components/schemas/PaginationInfo'
+
+    TryOnResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        render:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            status:
+              type: string
+              enum: [processing, queued, completed, failed]
+            estimatedTime:
+              type: number
+              description: Estimated processing time in seconds
+            priority:
+              type: string
+              enum: [low, normal, high]
+            createdAt:
+              type: string
+              format: date-time
+
+    TryOnDetailResponse:
+      type: object
+      properties:
+        render:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            status:
+              type: string
+              enum: [processing, queued, completed, failed]
+            garmentType:
+              type: string
+            garmentColors:
+              type: array
+              items:
+                type: string
+            priority:
+              type: string
+            createdAt:
+              type: string
+              format: date-time
+            startedAt:
+              type: string
+              format: date-time
+              nullable: true
+            completedAt:
+              type: string
+              format: date-time
+              nullable: true
+            processingTime:
+              type: number
+              description: Processing time in seconds
+              nullable: true
+            errorMessage:
+              type: string
+              nullable: true
+            resultUrls:
+              type: object
+              properties:
+                result:
+                  type: string
+                  format: uri
+                thumbnail:
+                  type: string
+                  format: uri
+                preview:
+                  type: string
+                  format: uri
+            metadata:
+              type: object
+
+    TryOnListResponse:
+      type: object
+      properties:
+        renders:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              status:
+                type: string
+              garmentType:
+                type: string
+              garmentColors:
+                type: array
+                items:
+                  type: string
+              priority:
+                type: string
+              createdAt:
+                type: string
+                format: date-time
+              completedAt:
+                type: string
+                format: date-time
+                nullable: true
+              processingTime:
+                type: number
+                nullable: true
+              thumbnailUrl:
+                type: string
+                format: uri
+                nullable: true
+              hasResult:
+                type: boolean
+        pagination:
+          $ref: '#/components/schemas/PaginationInfo'
+
+    ReceiptVerificationRequest:
+      type: object
+      required:
+        - platform
+        - receiptData
+        - productId
+      properties:
+        platform:
+          type: string
+          enum: [ios, android]
+        receiptData:
+          type: string
+          description: Base64 encoded receipt data
+        productId:
+          type: string
+          description: Product identifier from app store
+        transactionId:
+          type: string
+          description: Transaction identifier
+
+    ReceiptVerificationResponse:
+      type: object
+      properties:
+        valid:
+          type: boolean
+        subscription:
+          type: object
+          properties:
+            productId:
+              type: string
+            transactionId:
+              type: string
+            originalTransactionId:
+              type: string
+            purchaseDate:
+              type: string
+              format: date-time
+            expiresDate:
+              type: string
+              format: date-time
+            isActive:
+              type: boolean
+            isInTrialPeriod:
+              type: boolean
+            autoRenewStatus:
+              type: boolean
+
+    WardrobeAnalyticsResponse:
+      type: object
+      properties:
+        overview:
+          type: object
+          properties:
+            totalItems:
+              type: integer
+            totalValue:
+              type: number
+              format: float
+            categories:
+              type: object
+              additionalProperties:
+                type: integer
+        insights:
+          type: object
+          properties:
+            dominantColors:
+              type: array
+              items:
+                type: string
+            dominantStyle:
+              type: string
+            mostWornItems:
+              type: array
+              items:
+                type: string
+                format: uuid
+            underutilized:
+              type: array
+              items:
+                type: string
+                format: uuid
+            costPerWear:
+              type: object
+              properties:
+                average:
+                  type: number
+                  format: float
+                best:
+                  type: object
+                  properties:
+                    itemId:
+                      type: string
+                      format: uuid
+                    cpw:
+                      type: number
+                      format: float
+        recommendations:
+          type: object
+          properties:
+            gaps:
+              type: array
+              items:
+                type: string
+            versatilePieces:
+              type: array
+              items:
+                type: string
+            seasonalNeeds:
+              type: array
+              items:
+                type: string
+        sustainability:
+          type: object
+          properties:
+            averageWearCount:
+              type: integer
+            sustainabilityScore:
+              type: number
+              minimum: 0
+              maximum: 1
+            tips:
+              type: array
+              items:
+                type: string
+
+    OutfitRecommendationRequest:
+      type: object
+      properties:
+        occasion:
+          type: string
+          enum: [casual, formal, party, business, date, sport]
+        season:
+          type: string
+          enum: [spring, summer, fall, winter]
+        weather:
+          type: object
+          properties:
+            temperature:
+              type: number
+              description: Temperature in Celsius
+            conditions:
+              type: string
+              enum: [sunny, cloudy, rainy, snowy]
+        stylePreferences:
+          type: array
+          items:
+            type: string
+        excludeItems:
+          type: array
+          items:
+            type: string
+            format: uuid
+        priceRange:
+          type: object
+          properties:
+            min:
+              type: number
+              format: float
+            max:
+              type: number
+              format: float
+        useExistingWardrobe:
+          type: boolean
+          default: true
+        includeNewItems:
+          type: boolean
+          default: false
+
+    OutfitRecommendationResponse:
+      type: object
+      properties:
+        recommendations:
+          type: array
+          items:
+            type: object
+            properties:
+              outfitId:
+                type: string
+              name:
+                type: string
+              items:
+                type: object
+                additionalProperties:
+                  type: object
+                  properties:
+                    itemId:
+                      type: string
+                    name:
+                      type: string
+                    source:
+                      type: string
+                      enum: [wardrobe, suggestion]
+                    purchaseLink:
+                      type: string
+                      format: uri
+              totalPrice:
+                type: number
+                format: float
+              matchScore:
+                type: number
+                minimum: 0
+                maximum: 1
+              reasoning:
+                type: string
+              tryOnPreview:
+                type: string
+                format: uri
+        styleInsights:
+          type: object
+          properties:
+            trendingNow:
+              type: array
+              items:
+                type: string
+            personalTips:
+              type: array
+              items:
+                type: string
+
+    PaginationInfo:
+      type: object
+      properties:
+        page:
+          type: integer
+          description: Current page number
+        limit:
+          type: integer
+          description: Items per page
+        total:
+          type: integer
+          description: Total number of items
+        totalPages:
+          type: integer
+          description: Total number of pages
+        hasNext:
+          type: boolean
+          description: Whether there is a next page
+        hasPrevious:
+          type: boolean
+          description: Whether there is a previous page
+
+    Error:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              description: Error code
+            message:
+              type: string
+              description: Human readable error message
+            details:
+              type: string
+              description: Additional error details
+            timestamp:
+              type: string
+              format: date-time
+            requestId:
+              type: string
+              description: Unique request identifier
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            validation_error:
+              summary: Validation error
+              value:
+                success: false
+                error:
+                  code: BAD_REQUEST
+                  message: Invalid request format
+                  details: Required field 'email' is missing
+                  timestamp: "2024-01-15T10:45:00Z"
+                  requestId: "req_123456"
+
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            missing_token:
+              summary: Missing authentication token
+              value:
+                success: false
+                error:
+                  code: AUTH_MISSING
+                  message: No authentication provided
+                  timestamp: "2024-01-15T10:45:00Z"
+                  requestId: "req_123456"
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            resource_not_found:
+              summary: Resource not found
+              value:
+                success: false
+                error:
+                  code: RESOURCE_NOT_FOUND
+                  message: Requested resource not found
+                  timestamp: "2024-01-15T10:45:00Z"
+                  requestId: "req_123456"
+
+    ValidationError:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            validation_failed:
+              summary: Validation failed
+              value:
+                success: false
+                error:
+                  code: VALIDATION_FAILED
+                  message: Request validation failed
+                  details: "Password must be at least 8 characters"
+                  timestamp: "2024-01-15T10:45:00Z"
+                  requestId: "req_123456"
+
+    RateLimit:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            rate_limit:
+              summary: Rate limit exceeded
+              value:
+                success: false
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Rate limit exceeded
+                  details: "Daily try-on limit reached (10). Upgrade to premium for higher limits."
+                  timestamp: "2024-01-15T10:45:00Z"
+                  requestId: "req_123456"
+
+    PayloadTooLarge:
+      description: Payload too large
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            file_too_large:
+              summary: File too large
+              value:
+                success: false
+                error:
+                  code: PAYLOAD_TOO_LARGE
+                  message: Image exceeds size limit
+                  details: "Maximum file size is 10MB"
+                  timestamp: "2024-01-15T10:45:00Z"
+                  requestId: "req_123456"
+
+tags:
+  - name: Authentication
+    description: User authentication and session management
+  - name: User Photos
+    description: User photo management for virtual try-ons
+  - name: Wardrobe Management
+    description: Virtual wardrobe and clothing item management
+  - name: Virtual Try-On
+    description: AI-powered virtual try-on generation and management
+  - name: Subscriptions
+    description: Subscription and payment management
+  - name: Analytics
+    description: User analytics and insights
+  - name: Recommendations
+    description: AI-powered fashion recommendations
+  - name: System
+    description: System health and status endpoints

@@ -1,0 +1,23 @@
+{
+  "originalPath": "/Users/abmccull/Nano-Banana App/backend/temp/test-file.txt",
+  "quarantinedAt": "2025-08-29T16:53:08.155Z",
+  "scanResult": {
+    "safe": false,
+    "threats": [
+      {
+        "type": "TYPE_MISMATCH",
+        "message": "File type mismatch - expected text/plain, detected unknown",
+        "expected": "text/plain",
+        "detected": null
+      }
+    ],
+    "warnings": [],
+    "metadata": {
+      "size": 24,
+      "created": "2025-08-29T16:53:08.145Z",
+      "modified": "2025-08-29T16:53:08.152Z",
+      "hash": "6a6df19182fed1c894ad8c520d3d27b6f034a5d78c60a418142c9deed10156e4"
+    }
+  },
+  "hash": "6a6df19182fed1c894ad8c520d3d27b6f034a5d78c60a418142c9deed10156e4"
+}

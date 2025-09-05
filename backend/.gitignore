@@ -1,0 +1,33 @@
+# Backend Security .gitignore
+# Environment Files
+.env*
+*.env*
+secrets/
+credentials/
+keys/
+*.key
+*.pem
+*.p12
+*.crt
+
+# Generated Files
+.env.*.generated
+security-validation-report.json
+
+# Dependencies
+node_modules/
+
+# Logs
+logs/
+*.log
+
+# Coverage
+coverage/
+.nyc_output/
+
+# Temp
+temp/
+tmp/
+
+# OS
+.DS_Store

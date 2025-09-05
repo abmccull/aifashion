@@ -1,0 +1,232 @@
+# ===========================================
+# Nano-Banana Project - Security .gitignore
+# ===========================================
+# This file prevents sensitive credentials and 
+# configuration from being committed to git
+
+# Environment Files - NEVER COMMIT THESE
+.env
+.env.local
+.env.development
+.env.dev
+.env.staging
+.env.stage
+.env.production
+.env.prod
+.env.test
+.env.testing
+.env.*.local
+.env.*.backup
+*.env
+*.env.local
+
+# Generated Environment Files
+.env.*.generated
+secrets.env
+config.env
+
+# Credential Files
+secrets/
+credentials/
+keys/
+certs/
+certificates/
+.secrets/
+.credentials/
+.keys/
+
+# Security Configuration
+config/secrets.json
+config/credentials.json
+security.config.js
+auth.config.js
+.secrets.json
+.credentials.json
+
+# Certificate Files
+*.pem
+*.key
+*.crt
+*.cert
+*.p12
+*.p8
+*.pfx
+*.jks
+*.keystore
+!debug.keystore
+
+# Mobile Platform Specific
+# iOS
+*.mobileprovision
+ios/*/Config/Release.xcconfig
+ios/*/Config/Debug.xcconfig
+
+# Android
+google-services.json
+GoogleService-Info.plist
+keystore.properties
+release.keystore
+debug.keystore.backup
+
+# API Keys and Service Accounts
+*-service-account.json
+service-account-*.json
+api-keys.json
+firebase-adminsdk-*.json
+
+# Dependency Directories
+node_modules/
+jspm_packages/
+bower_components/
+vendor/
+
+# Build Outputs
+build/
+dist/
+out/
+.build/
+.next/
+.nuxt/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+pnpm-debug.log*
+
+# Runtime Data
+pids/
+*.pid
+*.seed
+*.pid.lock
+
+# Coverage Directory
+coverage/
+.nyc_output/
+*.lcov
+.coverage/
+
+# Instrumentation
+.grunt/
+lib-cov/
+
+# Database Files
+*.sqlite
+*.sqlite3
+*.db
+
+# Cache Files
+.npm/
+.eslintcache
+.parcel-cache/
+.cache/
+.rpt2_cache/
+.rts2_cache_cjs/
+.rts2_cache_es/
+.rts2_cache_umd/
+
+# Editor Files
+.vscode/
+.vs/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.settings/
+.classpath
+
+# OS Generated Files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# Temporary Files
+*.tmp
+*.temp
+.tmp/
+.temp/
+tmp/
+temp/
+
+# Backup Files
+*.bak
+*.backup
+*.old
+*~
+
+# Security and Audit Files
+security-report.json
+security-validation-report.json
+audit-*.json
+vulnerability-*.json
+
+# Terraform Files (if using infrastructure as code)
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+terraform.tfvars
+terraform.tfvars.json
+
+# Docker Secrets
+docker-compose.override.yml
+.dockerignore.secrets
+
+# Package Manager Files
+package-lock.json.backup
+yarn.lock.backup
+.pnp.*
+.yarn/cache/
+.yarn/unplugged/
+.yarn/build-state.yml
+.yarn/install-state.gz
+
+# IDE and Editor Specific
+.vscode/settings.json
+.vscode/launch.json
+.vscode/extensions.json
+*.sublime-project
+*.sublime-workspace
+
+# MacOS
+.AppleDouble
+.LSOverride
+Icon
+
+# Windows
+ehthumbs.db
+thumbs.db
+
+# Linux
+*~
+
+# ===========================================
+# IMPORTANT SECURITY REMINDERS
+# ===========================================
+# 
+# 1. NEVER commit .env files or any file containing credentials
+# 2. Use .env.example for documentation, never .env
+# 3. Always use secure credential management in production
+# 4. Rotate credentials regularly
+# 5. Monitor for accidental credential commits
+# 6. Use git hooks to prevent credential commits
+# 7. Regularly audit this .gitignore file
+# 
+# To check for accidentally committed secrets:
+# git log --follow --patch -- '*.env*'
+# 
+# To remove accidentally committed files:
+# git filter-branch --force --index-filter \
+# 'git rm --cached --ignore-unmatch .env*' \
+# --prune-empty --tag-name-filter cat -- --all
+# 
+# ===========================================

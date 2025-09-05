@@ -1,0 +1,782 @@
+# Custom Metrics Autoscaling Configuration for Nano-Banana App
+# Advanced HPA with business metrics and predictive scaling
+
+---
+# Custom Metrics API Server (Prometheus Adapter)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus-adapter
+  namespace: monitoring
+  labels:
+    app: prometheus-adapter
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: prometheus-adapter
+  template:
+    metadata:
+      labels:
+        app: prometheus-adapter
+    spec:
+      serviceAccountName: prometheus-adapter
+      containers:
+      - name: prometheus-adapter
+        image: k8s.gcr.io/prometheus-adapter/prometheus-adapter:v0.11.2
+        args:
+        - --cert-dir=/var/run/serving-cert
+        - --config=/etc/adapter/config.yaml
+        - --logtostderr=true
+        - --prometheus-url=http://prometheus-server.monitoring.svc:80/
+        - --metrics-relist-interval=1m
+        - --v=4
+        ports:
+        - containerPort: 6443
+          name: https
+        volumeMounts:
+        - mountPath: /var/run/serving-cert
+          name: volume-serving-cert
+          readOnly: false
+        - mountPath: /etc/adapter/
+          name: config
+          readOnly: true
+        - mountPath: /tmp
+          name: tmp-vol
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 250m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 10001
+      volumes:
+      - name: volume-serving-cert
+        emptyDir: {}
+      - name: config
+        configMap:
+          name: adapter-config
+      - name: tmp-vol
+        emptyDir: {}
+
+---
+# Prometheus Adapter Configuration
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: adapter-config
+  namespace: monitoring
+data:
+  config.yaml: |
+    rules:
+    # API Request Rate per Pod
+    - seriesQuery: 'http_requests_total{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: "namespace"}
+          pod: {resource: "pod"}
+      name:
+        matches: "^(.*)"
+        as: "http_requests_per_second"
+      metricsQuery: 'sum(rate(<<.Series>>{<<.LabelMatchers>>}[2m])) by (<<.GroupBy>>)'
+    
+    # Queue Depth per Pod
+    - seriesQuery: 'worker_queue_depth{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: "namespace"}
+          pod: {resource: "pod"}
+      name:
+        matches: "^(.*)"
+        as: "queue_depth"
+      metricsQuery: 'avg(<<.Series>>{<<.LabelMatchers>>}) by (<<.GroupBy>>)'
+    
+    # Active Users (business metric)
+    - seriesQuery: 'active_users_total{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: "namespace"}
+          pod: {resource: "pod"}
+      name:
+        matches: "^(.*)"
+        as: "active_users"
+      metricsQuery: 'avg(<<.Series>>{<<.LabelMatchers>>}) by (<<.GroupBy>>)'
+    
+    # Try-on Processing Time
+    - seriesQuery: 'ai_processing_duration_seconds{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: "namespace"}
+          pod: {resource: "pod"}
+      name:
+        matches: "^(.*)"
+        as: "ai_processing_duration"
+      metricsQuery: 'avg(<<.Series>>{<<.LabelMatchers>>}) by (<<.GroupBy>>)'
+    
+    # Database Connection Pool Usage
+    - seriesQuery: 'database_connections_active{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: "namespace"}
+          pod: {resource: "pod"}
+      name:
+        matches: "^(.*)"
+        as: "db_connections_active"
+      metricsQuery: 'avg(<<.Series>>{<<.LabelMatchers>>}) by (<<.GroupBy>>)'
+    
+    # Memory Usage Percentage
+    - seriesQuery: 'container_memory_working_set_bytes{namespace!="",pod!="",container!="POD"}'
+      resources:
+        overrides:
+          namespace: {resource: "namespace"}
+          pod: {resource: "pod"}
+          container: {resource: "container"}
+      name:
+        matches: "^(.*)"
+        as: "memory_usage_bytes"
+      metricsQuery: 'avg(<<.Series>>{<<.LabelMatchers>>}) by (<<.GroupBy>>)'
+    
+    # Network I/O rate
+    - seriesQuery: 'container_network_receive_bytes_total{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: "namespace"}
+          pod: {resource: "pod"}
+      name:
+        matches: "^(.*)"
+        as: "network_receive_bytes_per_second"
+      metricsQuery: 'sum(rate(<<.Series>>{<<.LabelMatchers>>}[2m])) by (<<.GroupBy>>)'
+    
+    # Error Rate
+    - seriesQuery: 'http_requests_total{status=~"5..",namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: "namespace"}
+          pod: {resource: "pod"}
+      name:
+        matches: "^(.*)"
+        as: "http_error_rate"
+      metricsQuery: 'sum(rate(<<.Series>>{<<.LabelMatchers>>}[2m])) by (<<.GroupBy>>) / sum(rate(http_requests_total{<<.LabelMatchers>>}[2m])) by (<<.GroupBy>>)'
+    
+    # Custom scaling rules for external metrics
+    externalRules:
+    # CloudWatch metrics integration
+    - seriesQuery: 'cloudwatch_aws_application_load_balancer_request_count_sum'
+      name:
+        matches: "^(.*)"
+        as: "alb_request_count"
+      metricsQuery: 'avg(<<.Series>>{load_balancer=~"nano-banana-.*"})'
+    
+    # SQS Queue Depth
+    - seriesQuery: 'cloudwatch_aws_sqs_approximate_number_of_visible_messages_average'
+      name:
+        matches: "^(.*)"
+        as: "sqs_queue_depth"
+      metricsQuery: 'avg(<<.Series>>{queue_name=~"nano-banana-.*"})'
+
+---
+# Service Account for Prometheus Adapter
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus-adapter
+  namespace: monitoring
+
+---
+# Cluster Role for Prometheus Adapter
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: prometheus-adapter
+rules:
+- apiGroups: [""]
+  resources: ["nodes", "nodes/stats", "pods", "services"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["apps"]
+  resources: ["deployments", "replicasets"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["custom.metrics.k8s.io"]
+  resources: ["*"]
+  verbs: ["*"]
+- apiGroups: ["external.metrics.k8s.io"]
+  resources: ["*"]
+  verbs: ["*"]
+
+---
+# Cluster Role Binding
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: prometheus-adapter
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: prometheus-adapter
+subjects:
+- kind: ServiceAccount
+  name: prometheus-adapter
+  namespace: monitoring
+
+---
+# API Service for Custom Metrics
+apiVersion: apiregistration.k8s.io/v1
+kind: APIService
+metadata:
+  name: v1beta1.custom.metrics.k8s.io
+spec:
+  service:
+    name: prometheus-adapter
+    namespace: monitoring
+  group: custom.metrics.k8s.io
+  version: v1beta1
+  insecureSkipTLSVerify: true
+  groupPriorityMinimum: 100
+  versionPriority: 100
+
+---
+# API Service for External Metrics
+apiVersion: apiregistration.k8s.io/v1
+kind: APIService
+metadata:
+  name: v1beta1.external.metrics.k8s.io
+spec:
+  service:
+    name: prometheus-adapter
+    namespace: monitoring
+  group: external.metrics.k8s.io
+  version: v1beta1
+  insecureSkipTLSVerify: true
+  groupPriorityMinimum: 100
+  versionPriority: 100
+
+---
+# Service for Prometheus Adapter
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus-adapter
+  namespace: monitoring
+spec:
+  ports:
+  - name: https
+    port: 443
+    targetPort: 6443
+  selector:
+    app: prometheus-adapter
+
+---
+# Advanced HPA for API with Multiple Metrics
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: nano-banana-api-advanced-hpa
+  namespace: nano-banana
+  annotations:
+    # Enable predictive scaling
+    autoscaling.alpha.kubernetes.io/behavior: |
+      {
+        "scaleUp": {
+          "stabilizationWindowSeconds": 60,
+          "selectPolicy": "Max",
+          "policies": [
+            {"type": "Percent", "value": 100, "periodSeconds": 60},
+            {"type": "Pods", "value": 4, "periodSeconds": 60}
+          ]
+        },
+        "scaleDown": {
+          "stabilizationWindowSeconds": 300,
+          "selectPolicy": "Min",
+          "policies": [
+            {"type": "Percent", "value": 10, "periodSeconds": 60},
+            {"type": "Pods", "value": 2, "periodSeconds": 60}
+          ]
+        }
+      }
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: nano-banana-api-blue
+  minReplicas: 3
+  maxReplicas: 50
+  
+  metrics:
+  # CPU utilization
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  
+  # Memory utilization
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
+  
+  # Custom metric: HTTP requests per second per pod
+  - type: Pods
+    pods:
+      metric:
+        name: http_requests_per_second
+      target:
+        type: AverageValue
+        averageValue: "100"
+  
+  # Custom metric: Active users (business metric)
+  - type: Pods
+    pods:
+      metric:
+        name: active_users
+      target:
+        type: AverageValue
+        averageValue: "500"
+  
+  # Custom metric: Database connections
+  - type: Pods
+    pods:
+      metric:
+        name: db_connections_active
+      target:
+        type: AverageValue
+        averageValue: "20"
+  
+  # External metric: ALB request count
+  - type: External
+    external:
+      metric:
+        name: alb_request_count
+      target:
+        type: AverageValue
+        averageValue: "1000"
+  
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+      # Conservative scale down during business hours
+      - type: Percent
+        value: 10
+        periodSeconds: 60
+      # Allow faster scale down off-hours
+      - type: Percent
+        value: 25
+        periodSeconds: 60
+      # Minimum pods to remove at once
+      - type: Pods
+        value: 1
+        periodSeconds: 60
+      selectPolicy: Min
+      
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+      # Aggressive scale up for high load
+      - type: Percent
+        value: 100
+        periodSeconds: 30
+      # Maximum pods to add at once
+      - type: Pods
+        value: 10
+        periodSeconds: 30
+      selectPolicy: Max
+
+---
+# Worker HPA with Queue-based Scaling
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: nano-banana-workers-queue-hpa
+  namespace: nano-banana
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: nano-banana-workers
+  minReplicas: 2
+  maxReplicas: 100
+  
+  metrics:
+  # CPU utilization
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 80
+  
+  # Memory utilization
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 85
+  
+  # Queue depth per pod (custom metric)
+  - type: Pods
+    pods:
+      metric:
+        name: queue_depth
+      target:
+        type: AverageValue
+        averageValue: "10"  # Scale up when more than 10 jobs per pod
+  
+  # AI processing duration (custom metric)
+  - type: Pods
+    pods:
+      metric:
+        name: ai_processing_duration
+      target:
+        type: AverageValue
+        averageValue: "30"  # Scale up when processing takes > 30s
+  
+  # External SQS queue metric
+  - type: External
+    external:
+      metric:
+        name: sqs_queue_depth
+      target:
+        type: AverageValue
+        averageValue: "50"  # Scale based on external queue depth
+  
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 600  # 10 minutes - workers are expensive to start
+      policies:
+      - type: Percent
+        value: 20
+        periodSeconds: 120
+      - type: Pods
+        value: 5
+        periodSeconds: 120
+      selectPolicy: Min
+      
+    scaleUp:
+      stabilizationWindowSeconds: 30   # Quick scale up for queue processing
+      policies:
+      - type: Percent
+        value: 200  # Double the pods if needed
+        periodSeconds: 30
+      - type: Pods
+        value: 20   # Add up to 20 pods at once for high queue depth
+        periodSeconds: 30
+      selectPolicy: Max
+
+---
+# Vertical Pod Autoscaler for API
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: nano-banana-api-vpa
+  namespace: nano-banana
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: nano-banana-api-blue
+  updatePolicy:
+    updateMode: "Auto"  # Auto-update resources
+  resourcePolicy:
+    containerPolicies:
+    - containerName: api
+      minAllowed:
+        cpu: 100m
+        memory: 128Mi
+      maxAllowed:
+        cpu: 2
+        memory: 4Gi
+      controlledResources: ["cpu", "memory"]
+      controlledValues: RequestsAndLimits
+
+---
+# Predictive Scaling CronJob
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: predictive-scaling-analyzer
+  namespace: nano-banana
+spec:
+  schedule: "*/5 * * * *"  # Every 5 minutes
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: predictor
+            image: python:3.9-slim
+            command:
+            - /bin/sh
+            - -c
+            - |
+              pip install pandas numpy scikit-learn kubernetes prometheus-api-client
+              cat > predictor.py << 'EOF'
+              import os
+              import pandas as pd
+              import numpy as np
+              from sklearn.linear_model import LinearRegression
+              from kubernetes import client, config
+              from prometheus_api_client import PrometheusConnect
+              import json
+              from datetime import datetime, timedelta
+              
+              # Load kube config
+              config.load_incluster_config()
+              k8s_apps_v1 = client.AppsV1Api()
+              k8s_autoscaling_v1 = client.AutoscalingV1Api()
+              
+              # Connect to Prometheus
+              prom = PrometheusConnect(url="http://prometheus-server.monitoring.svc:80")
+              
+              def predict_load():
+                  # Get historical request rate data (last 24 hours)
+                  end_time = datetime.now()
+                  start_time = end_time - timedelta(hours=24)
+                  
+                  query = 'sum(rate(http_requests_total{app="nano-banana-api"}[5m]))'
+                  data = prom.get_metric_range_data(query, start_time, end_time, step='5m')
+                  
+                  if not data:
+                      print("No data available for prediction")
+                      return
+                  
+                  # Prepare data for ML model
+                  timestamps = []
+                  values = []
+                  
+                  for item in data[0]['values']:
+                      timestamp = int(item[0])
+                      value = float(item[1])
+                      timestamps.append(timestamp)
+                      values.append(value)
+                  
+                  if len(values) < 10:
+                      print("Insufficient data for prediction")
+                      return
+                  
+                  # Simple linear regression for next hour prediction
+                  X = np.array(timestamps).reshape(-1, 1)
+                  y = np.array(values)
+                  
+                  model = LinearRegression()
+                  model.fit(X, y)
+                  
+                  # Predict next hour
+                  future_timestamp = int(end_time.timestamp()) + 3600  # 1 hour ahead
+                  predicted_load = model.predict([[future_timestamp]])[0]
+                  
+                  # Calculate recommended replicas based on prediction
+                  # Assuming 100 RPS per pod capacity
+                  recommended_replicas = max(3, min(50, int(predicted_load / 100) + 1))
+                  
+                  print(f"Predicted load: {predicted_load:.2f} RPS")
+                  print(f"Recommended replicas: {recommended_replicas}")
+                  
+                  # Update HPA with predicted values (annotation for now)
+                  try:
+                      hpa = k8s_autoscaling_v1.read_namespaced_horizontal_pod_autoscaler(
+                          name="nano-banana-api-advanced-hpa",
+                          namespace="nano-banana"
+                      )
+                      
+                      # Add prediction as annotation
+                      if not hpa.metadata.annotations:
+                          hpa.metadata.annotations = {}
+                      
+                      hpa.metadata.annotations['autoscaling.nano-banana.app/predicted-load'] = str(predicted_load)
+                      hpa.metadata.annotations['autoscaling.nano-banana.app/recommended-replicas'] = str(recommended_replicas)
+                      hpa.metadata.annotations['autoscaling.nano-banana.app/prediction-time'] = end_time.isoformat()
+                      
+                      k8s_autoscaling_v1.patch_namespaced_horizontal_pod_autoscaler(
+                          name="nano-banana-api-advanced-hpa",
+                          namespace="nano-banana",
+                          body=hpa
+                      )
+                      
+                      print("HPA updated with predictions")
+                      
+                  except Exception as e:
+                      print(f"Failed to update HPA: {e}")
+              
+              if __name__ == "__main__":
+                  predict_load()
+              EOF
+              python predictor.py
+            resources:
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                cpu: 500m
+                memory: 512Mi
+          restartPolicy: OnFailure
+          serviceAccountName: predictive-scaling
+
+---
+# Service Account for Predictive Scaling
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: predictive-scaling
+  namespace: nano-banana
+
+---
+# Role for Predictive Scaling
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  namespace: nano-banana
+  name: predictive-scaling
+rules:
+- apiGroups: ["autoscaling"]
+  resources: ["horizontalpodautoscalers"]
+  verbs: ["get", "list", "watch", "patch", "update"]
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  verbs: ["get", "list", "watch"]
+
+---
+# Role Binding for Predictive Scaling
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: predictive-scaling
+  namespace: nano-banana
+subjects:
+- kind: ServiceAccount
+  name: predictive-scaling
+  namespace: nano-banana
+roleRef:
+  kind: Role
+  name: predictive-scaling
+  apiGroup: rbac.authorization.k8s.io
+
+---
+# KEDA Scaling (Event-driven autoscaling)
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: nano-banana-workers-keda
+  namespace: nano-banana
+spec:
+  scaleTargetRef:
+    name: nano-banana-workers
+  pollingInterval: 30
+  cooldownPeriod: 300
+  minReplicaCount: 2
+  maxReplicaCount: 100
+  
+  triggers:
+  # Redis queue trigger
+  - type: redis
+    metadata:
+      address: redis-master.nano-banana.svc.cluster.local:6379
+      listName: tryon_queue
+      listLength: "10"
+      enableTLS: "false"
+    
+  # Prometheus trigger for custom metrics
+  - type: prometheus
+    metadata:
+      serverAddress: http://prometheus-server.monitoring.svc:80
+      metricName: queue_processing_rate
+      threshold: '5'
+      query: avg(rate(worker_jobs_completed_total[2m]))
+    
+  # AWS SQS trigger
+  - type: aws-sqs-queue
+    metadata:
+      queueURL: https://sqs.us-east-1.amazonaws.com/ACCOUNT/nano-banana-processing-queue
+      queueLength: "20"
+      awsRegion: us-east-1
+    authenticationRef:
+      name: aws-credentials
+
+---
+# KEDA Authentication for AWS
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: aws-credentials
+  namespace: nano-banana
+spec:
+  secretTargetRef:
+  - parameter: aws_access_key_id
+    name: aws-credentials
+    key: access-key-id
+  - parameter: aws_secret_access_key
+    name: aws-credentials
+    key: secret-access-key
+
+---
+# Custom Resource for Advanced Scaling Policies
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: scalingpolicies.autoscaling.nano-banana.app
+spec:
+  group: autoscaling.nano-banana.app
+  versions:
+  - name: v1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+            properties:
+              targetRef:
+                type: object
+                properties:
+                  apiVersion:
+                    type: string
+                  kind:
+                    type: string
+                  name:
+                    type: string
+              businessHours:
+                type: object
+                properties:
+                  enabled:
+                    type: boolean
+                  schedule:
+                    type: string
+                  minReplicas:
+                    type: integer
+                  maxReplicas:
+                    type: integer
+              predictiveScaling:
+                type: object
+                properties:
+                  enabled:
+                    type: boolean
+                  lookAheadMinutes:
+                    type: integer
+                  model:
+                    type: string
+              costOptimization:
+                type: object
+                properties:
+                  enabled:
+                    type: boolean
+                  spotInstancePreference:
+                    type: boolean
+                  budgetLimit:
+                    type: string
+  scope: Namespaced
+  names:
+    plural: scalingpolicies
+    singular: scalingpolicy
+    kind: ScalingPolicy

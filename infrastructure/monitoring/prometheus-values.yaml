@@ -1,0 +1,447 @@
+# Prometheus monitoring stack configuration for Nano-Banana App
+# High-availability setup with comprehensive metrics collection
+
+prometheus:
+  prometheusSpec:
+    retention: 30d
+    retentionSize: 50GB
+    
+    # Resource requests and limits
+    resources:
+      requests:
+        cpu: 500m
+        memory: 2Gi
+      limits:
+        cpu: 2
+        memory: 8Gi
+    
+    # Storage configuration
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: gp3
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 100Gi
+    
+    # High availability
+    replicas: 2
+    
+    # External labels for federation
+    externalLabels:
+      cluster: nano-banana-production
+      region: us-east-1
+      environment: production
+    
+    # Rule evaluation interval
+    evaluationInterval: 30s
+    scrapeInterval: 30s
+    
+    # Service monitor selector
+    serviceMonitorSelector:
+      matchLabels:
+        app: nano-banana
+    
+    # Pod monitor selector
+    podMonitorSelector:
+      matchLabels:
+        app: nano-banana
+    
+    # Rule selector
+    ruleSelector:
+      matchLabels:
+        app: nano-banana
+        prometheus: kube-prometheus
+    
+    # Additional scrape configs
+    additionalScrapeConfigs:
+      # Supabase metrics (if accessible)
+      - job_name: 'supabase'
+        static_configs:
+          - targets: ['supabase-metrics:9090']
+        metrics_path: '/metrics'
+        scrape_interval: 60s
+        
+      # DigitalOcean monitoring
+      - job_name: 'digitalocean'
+        static_configs:
+          - targets: ['do-monitoring:9100']
+        scrape_interval: 60s
+        
+      # Application custom metrics
+      - job_name: 'nano-banana-api'
+        kubernetes_sd_configs:
+          - role: endpoints
+            namespaces:
+              names:
+                - nano-banana
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_service_name]
+            action: keep
+            regex: nano-banana-api-metrics
+          - source_labels: [__meta_kubernetes_endpoint_port_name]
+            action: keep
+            regex: metrics
+            
+      # Worker metrics
+      - job_name: 'nano-banana-workers'
+        kubernetes_sd_configs:
+          - role: endpoints
+            namespaces:
+              names:
+                - nano-banana
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_service_name]
+            action: keep
+            regex: nano-banana-worker-metrics
+
+# Alertmanager configuration
+alertmanager:
+  alertmanagerSpec:
+    replicas: 3
+    retention: 120h
+    
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+    
+    storage:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: gp3
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 10Gi
+    
+    # External configuration
+    externalUrl: https://alerts.nano-banana.app
+    
+    # High availability configuration
+    cluster:
+      enabled: true
+      peers:
+        - alertmanager-0.alertmanager-operated:9094
+        - alertmanager-1.alertmanager-operated:9094
+        - alertmanager-2.alertmanager-operated:9094
+
+# Grafana configuration
+grafana:
+  enabled: true
+  
+  # Admin credentials (use secrets in production)
+  adminUser: admin
+  adminPassword: # Set via secret
+  
+  # Persistence
+  persistence:
+    enabled: true
+    storageClassName: gp3
+    size: 10Gi
+    accessModes:
+      - ReadWriteOnce
+  
+  # Resource limits
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+  
+  # Ingress configuration
+  ingress:
+    enabled: true
+    ingressClassName: aws-load-balancer-controller
+    annotations:
+      kubernetes.io/ingress.class: alb
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/target-type: ip
+      alb.ingress.kubernetes.io/ssl-redirect: '443'
+      alb.ingress.kubernetes.io/certificate-arn: ${certificate_arn}
+      alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=600
+    hosts:
+      - grafana.nano-banana.app
+    tls:
+      - secretName: grafana-tls
+        hosts:
+          - grafana.nano-banana.app
+  
+  # Data sources configuration
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          type: prometheus
+          url: http://prometheus-server:80
+          access: proxy
+          isDefault: true
+          
+        - name: Loki
+          type: loki
+          url: http://loki-gateway:80
+          access: proxy
+          
+        - name: Jaeger
+          type: jaeger
+          url: http://jaeger-query:16686
+          access: proxy
+          
+        - name: CloudWatch
+          type: cloudwatch
+          jsonData:
+            authType: default
+            defaultRegion: us-east-1
+  
+  # Dashboard providers
+  dashboardProviders:
+    dashboardproviders.yaml:
+      apiVersion: 1
+      providers:
+        - name: 'default'
+          orgId: 1
+          folder: ''
+          type: file
+          disableDeletion: false
+          editable: true
+          options:
+            path: /var/lib/grafana/dashboards/default
+            
+        - name: 'nano-banana'
+          orgId: 1
+          folder: 'Nano-Banana App'
+          type: file
+          disableDeletion: false
+          editable: true
+          options:
+            path: /var/lib/grafana/dashboards/nano-banana
+  
+  # Pre-configured dashboards
+  dashboards:
+    default:
+      # Kubernetes cluster overview
+      kubernetes-cluster:
+        gnetId: 7249
+        revision: 1
+        datasource: Prometheus
+        
+      # Node exporter dashboard
+      node-exporter:
+        gnetId: 1860
+        revision: 27
+        datasource: Prometheus
+        
+      # Ingress controller
+      nginx-ingress:
+        gnetId: 9614
+        revision: 1
+        datasource: Prometheus
+    
+    nano-banana:
+      # Custom application dashboard
+      app-overview:
+        file: dashboards/app-overview.json
+      
+      # API performance dashboard
+      api-performance:
+        file: dashboards/api-performance.json
+        
+      # Worker processing dashboard
+      worker-metrics:
+        file: dashboards/worker-metrics.json
+        
+      # Business metrics
+      business-kpis:
+        file: dashboards/business-kpis.json
+
+# Node Exporter
+nodeExporter:
+  enabled: true
+  
+  # Security context
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    fsGroup: 65534
+  
+  # Host network and PID
+  hostNetwork: true
+  hostPID: true
+  
+  # Tolerations for all nodes
+  tolerations:
+    - operator: Exists
+      effect: NoSchedule
+  
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+# Kube State Metrics
+kubeStateMetrics:
+  enabled: true
+  
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+# Prometheus Operator
+prometheusOperator:
+  enabled: true
+  
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  
+  # Admission webhooks
+  admissionWebhooks:
+    enabled: true
+    patch:
+      enabled: true
+
+# Service monitors for built-in services
+serviceMonitor:
+  # API service monitoring
+  api:
+    enabled: true
+    endpoints:
+      - port: metrics
+        path: /metrics
+        interval: 30s
+    namespaceSelector:
+      matchNames:
+        - nano-banana
+    selector:
+      matchLabels:
+        app: nano-banana-api
+  
+  # Worker service monitoring
+  workers:
+    enabled: true
+    endpoints:
+      - port: metrics
+        path: /metrics
+        interval: 30s
+    namespaceSelector:
+      matchNames:
+        - nano-banana
+    selector:
+      matchLabels:
+        app: nano-banana-workers
+
+# Custom metric rules
+additionalPrometheusRules:
+  - name: nano-banana-app-rules
+    groups:
+      - name: nano-banana.api
+        rules:
+          # API availability
+          - alert: APIServiceDown
+            expr: up{job="nano-banana-api"} == 0
+            for: 5m
+            labels:
+              severity: critical
+              team: backend
+            annotations:
+              summary: "API service is down"
+              description: "Nano-Banana API service has been down for more than 5 minutes"
+          
+          # High response time
+          - alert: APIHighResponseTime
+            expr: histogram_quantile(0.95, http_request_duration_seconds_bucket{job="nano-banana-api"}) > 2
+            for: 10m
+            labels:
+              severity: warning
+              team: backend
+            annotations:
+              summary: "High API response time"
+              description: "95th percentile response time is {{ $value }}s for more than 10 minutes"
+          
+          # High error rate
+          - alert: APIHighErrorRate
+            expr: rate(http_requests_total{job="nano-banana-api",status=~"5.."}[5m]) > 0.05
+            for: 5m
+            labels:
+              severity: warning
+              team: backend
+            annotations:
+              summary: "High API error rate"
+              description: "Error rate is {{ $value | humanizePercentage }} for more than 5 minutes"
+      
+      - name: nano-banana.workers
+        rules:
+          # Worker queue backup
+          - alert: WorkerQueueBackup
+            expr: increase(worker_queue_size[10m]) > 1000
+            for: 5m
+            labels:
+              severity: warning
+              team: backend
+            annotations:
+              summary: "Worker queue backing up"
+              description: "Worker queue has grown by {{ $value }} jobs in the last 10 minutes"
+          
+          # Worker processing failures
+          - alert: WorkerHighFailureRate
+            expr: rate(worker_jobs_failed_total[5m]) > 0.1
+            for: 5m
+            labels:
+              severity: warning
+              team: backend
+            annotations:
+              summary: "High worker failure rate"
+              description: "Worker failure rate is {{ $value | humanizePercentage }}"
+      
+      - name: nano-banana.infrastructure
+        rules:
+          # High memory usage
+          - alert: HighMemoryUsage
+            expr: (node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / node_memory_MemTotal_bytes > 0.85
+            for: 10m
+            labels:
+              severity: warning
+              team: devops
+            annotations:
+              summary: "High memory usage on {{ $labels.instance }}"
+              description: "Memory usage is {{ $value | humanizePercentage }}"
+          
+          # High CPU usage
+          - alert: HighCPUUsage
+            expr: 100 - (avg by(instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+            for: 15m
+            labels:
+              severity: warning
+              team: devops
+            annotations:
+              summary: "High CPU usage on {{ $labels.instance }}"
+              description: "CPU usage is {{ $value }}%"
+          
+          # Disk space low
+          - alert: DiskSpaceLow
+            expr: (node_filesystem_avail_bytes / node_filesystem_size_bytes) < 0.15
+            for: 5m
+            labels:
+              severity: critical
+              team: devops
+            annotations:
+              summary: "Low disk space on {{ $labels.instance }}"
+              description: "Disk space is {{ $value | humanizePercentage }} available on {{ $labels.device }}"

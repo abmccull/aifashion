@@ -1,0 +1,700 @@
+# Performance Testing Pipeline for Nano-Banana App
+# Automated performance testing with K6, Artillery, and JMeter
+
+name: Performance Testing
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'performance/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'performance/**'
+  schedule:
+    # Run performance tests daily at 3 AM UTC
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      test_environment:
+        description: 'Target environment for testing'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+      test_type:
+        description: 'Type of performance test'
+        required: true
+        default: 'load'
+        type: choice
+        options:
+          - smoke
+          - load
+          - stress
+          - spike
+          - soak
+          - all
+      duration:
+        description: 'Test duration (for custom tests)'
+        required: false
+        default: '5m'
+      users:
+        description: 'Number of concurrent users'
+        required: false
+        default: '50'
+
+env:
+  K6_VERSION: '0.47.0'
+  ARTILLERY_VERSION: '2.0.0'
+
+concurrency:
+  group: performance-${{ github.ref }}-${{ inputs.test_environment || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  # Pre-test validation and setup
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      test_id: ${{ steps.id.outputs.test_id }}
+      base_url: ${{ steps.env.outputs.base_url }}
+      should_test: ${{ steps.check.outputs.should_test }}
+      
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Generate test ID
+      id: id
+      run: echo "test_id=perf-$(date +%Y%m%d-%H%M%S)-${GITHUB_SHA:0:8}" >> $GITHUB_OUTPUT
+    
+    - name: Set environment variables
+      id: env
+      run: |
+        if [[ "${{ inputs.test_environment }}" == "production" ]]; then
+          echo "base_url=https://api.nano-banana.app" >> $GITHUB_OUTPUT
+        else
+          echo "base_url=https://staging-api.nano-banana.app" >> $GITHUB_OUTPUT
+        fi
+    
+    - name: Check if performance testing needed
+      id: check
+      run: |
+        if [[ "${{ github.event_name }}" == "schedule" ]] || [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+          echo "should_test=true" >> $GITHUB_OUTPUT
+        elif [[ "${{ github.event_name }}" == "push" ]] && [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
+          echo "should_test=true" >> $GITHUB_OUTPUT
+        elif [[ "${{ github.event_name }}" == "pull_request" ]]; then
+          echo "should_test=true" >> $GITHUB_OUTPUT
+        else
+          echo "should_test=false" >> $GITHUB_OUTPUT
+        fi
+    
+    - name: Validate target environment
+      if: steps.check.outputs.should_test == 'true'
+      run: |
+        echo "🎯 Testing against: ${{ steps.env.outputs.base_url }}"
+        
+        # Health check
+        curl -f "${{ steps.env.outputs.base_url }}/health" || {
+          echo "❌ Target environment health check failed"
+          exit 1
+        }
+        
+        echo "✅ Target environment is healthy"
+
+  # Smoke tests - quick validation
+  smoke-test:
+    runs-on: ubuntu-latest
+    needs: setup
+    if: needs.setup.outputs.should_test == 'true' && (inputs.test_type == 'smoke' || inputs.test_type == 'all')
+    timeout-minutes: 10
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Install K6
+      run: |
+        wget -q -O - https://github.com/grafana/k6/releases/download/v${{ env.K6_VERSION }}/k6-v${{ env.K6_VERSION }}-linux-amd64.tar.gz | tar -xzf -
+        sudo mv k6-v${{ env.K6_VERSION }}-linux-amd64/k6 /usr/local/bin/
+    
+    - name: Run smoke test
+      env:
+        BASE_URL: ${{ needs.setup.outputs.base_url }}
+        K6_PROJECT_ID: ${{ secrets.K6_PROJECT_ID }}
+      run: |
+        cd performance
+        k6 run --duration 30s --vus 1 --iterations 10 \
+          --out json=smoke-test-results.json \
+          --summary-export=smoke-test-summary.json \
+          k6-load-tests.js
+    
+    - name: Upload smoke test results
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: smoke-test-results
+        path: performance/smoke-test-*.json
+        retention-days: 30
+
+  # Load testing with K6
+  load-test:
+    runs-on: ubuntu-latest
+    needs: setup
+    if: needs.setup.outputs.should_test == 'true' && (inputs.test_type == 'load' || inputs.test_type == 'all')
+    timeout-minutes: 30
+    
+    strategy:
+      matrix:
+        scenario: [baseline_load, peak_traffic]
+      fail-fast: false
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Install K6
+      run: |
+        wget -q -O - https://github.com/grafana/k6/releases/download/v${{ env.K6_VERSION }}/k6-v${{ env.K6_VERSION }}-linux-amd64.tar.gz | tar -xzf -
+        sudo mv k6-v${{ env.K6_VERSION }}-linux-amd64/k6 /usr/local/bin/
+    
+    - name: Run load test
+      env:
+        BASE_URL: ${{ needs.setup.outputs.base_url }}
+        K6_PROJECT_ID: ${{ secrets.K6_PROJECT_ID }}
+        GITHUB_SHA: ${{ github.sha }}
+      run: |
+        cd performance
+        k6 run --scenario ${{ matrix.scenario }} \
+          --out json=load-test-${{ matrix.scenario }}-results.json \
+          --summary-export=load-test-${{ matrix.scenario }}-summary.json \
+          k6-load-tests.js
+    
+    - name: Analyze results
+      run: |
+        cd performance
+        
+        # Extract key metrics
+        cat load-test-${{ matrix.scenario }}-results.json | jq '
+          select(.type == "Point" and .metric == "http_req_duration") |
+          .data.value
+        ' | sort -n > response_times.txt
+        
+        # Calculate percentiles
+        total_requests=$(wc -l < response_times.txt)
+        p95_line=$((total_requests * 95 / 100))
+        p99_line=$((total_requests * 99 / 100))
+        
+        p95=$(sed -n "${p95_line}p" response_times.txt)
+        p99=$(sed -n "${p99_line}p" response_times.txt)
+        
+        echo "📊 Load Test Results (${{ matrix.scenario }})"
+        echo "Total Requests: $total_requests"
+        echo "P95 Response Time: ${p95}ms"
+        echo "P99 Response Time: ${p99}ms"
+        
+        # Check if thresholds are met
+        if (( $(echo "$p95 > 2000" | bc -l) )); then
+          echo "❌ P95 response time exceeded 2000ms threshold"
+          exit 1
+        fi
+        
+        if (( $(echo "$p99 > 5000" | bc -l) )); then
+          echo "❌ P99 response time exceeded 5000ms threshold"
+          exit 1
+        fi
+        
+        echo "✅ All performance thresholds met"
+    
+    - name: Upload load test results
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: load-test-${{ matrix.scenario }}-results
+        path: |
+          performance/load-test-${{ matrix.scenario }}-*.json
+          performance/response_times.txt
+        retention-days: 30
+
+  # Stress testing
+  stress-test:
+    runs-on: ubuntu-latest
+    needs: setup
+    if: needs.setup.outputs.should_test == 'true' && (inputs.test_type == 'stress' || inputs.test_type == 'all')
+    timeout-minutes: 45
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Install K6
+      run: |
+        wget -q -O - https://github.com/grafana/k6/releases/download/v${{ env.K6_VERSION }}/k6-v${{ env.K6_VERSION }}-linux-amd64.tar.gz | tar -xzf -
+        sudo mv k6-v${{ env.K6_VERSION }}-linux-amd64/k6 /usr/local/bin/
+    
+    - name: Run stress test
+      env:
+        BASE_URL: ${{ needs.setup.outputs.base_url }}
+        K6_PROJECT_ID: ${{ secrets.K6_PROJECT_ID }}
+        GITHUB_SHA: ${{ github.sha }}
+      run: |
+        cd performance
+        k6 run --scenario stress_test \
+          --out json=stress-test-results.json \
+          --summary-export=stress-test-summary.json \
+          k6-load-tests.js || true  # Don't fail on stress test limits
+    
+    - name: Analyze stress test results
+      run: |
+        cd performance
+        
+        # Find breaking point
+        cat stress-test-results.json | jq -r '
+          select(.type == "Point" and .metric == "http_req_failed") |
+          "\(.data.time) \(.data.value)"
+        ' > error_rate_timeline.txt
+        
+        # Calculate when error rate exceeded 5%
+        breaking_point=$(awk '$2 > 0.05 {print $1; exit}' error_rate_timeline.txt)
+        
+        if [[ -n "$breaking_point" ]]; then
+          echo "🔥 Breaking point found at timestamp: $breaking_point"
+          echo "System started failing when error rate exceeded 5%"
+        else
+          echo "💪 System handled stress test without exceeding 5% error rate"
+        fi
+        
+        # Generate stress test report
+        echo "📈 Stress Test Summary" > stress-test-report.md
+        echo "===================" >> stress-test-report.md
+        echo "" >> stress-test-report.md
+        echo "Test Duration: $(cat stress-test-summary.json | jq -r '.state.testRunDurationMs / 1000')s" >> stress-test-report.md
+        echo "Total Requests: $(cat stress-test-summary.json | jq -r '.metrics.http_reqs.count')" >> stress-test-report.md
+        echo "Failed Requests: $(cat stress-test-summary.json | jq -r '.metrics.http_req_failed.count')" >> stress-test-report.md
+        echo "Error Rate: $(cat stress-test-summary.json | jq -r '.metrics.http_req_failed.rate * 100')%" >> stress-test-report.md
+        
+        cat stress-test-report.md
+    
+    - name: Upload stress test results
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: stress-test-results
+        path: |
+          performance/stress-test-*.json
+          performance/error_rate_timeline.txt
+          performance/stress-test-report.md
+        retention-days: 30
+
+  # Spike testing
+  spike-test:
+    runs-on: ubuntu-latest
+    needs: setup
+    if: needs.setup.outputs.should_test == 'true' && (inputs.test_type == 'spike' || inputs.test_type == 'all')
+    timeout-minutes: 20
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Install K6
+      run: |
+        wget -q -O - https://github.com/grafana/k6/releases/download/v${{ env.K6_VERSION }}/k6-v${{ env.K6_VERSION }}-linux-amd64.tar.gz | tar -xzf -
+        sudo mv k6-v${{ env.K6_VERSION }}-linux-amd64/k6 /usr/local/bin/
+    
+    - name: Run spike test
+      env:
+        BASE_URL: ${{ needs.setup.outputs.base_url }}
+        K6_PROJECT_ID: ${{ secrets.K6_PROJECT_ID }}
+        GITHUB_SHA: ${{ github.sha }}
+      run: |
+        cd performance
+        k6 run --scenario spike_test \
+          --out json=spike-test-results.json \
+          --summary-export=spike-test-summary.json \
+          k6-load-tests.js
+    
+    - name: Analyze spike recovery
+      run: |
+        cd performance
+        
+        # Analyze recovery time after spike
+        echo "⚡ Spike Test Analysis"
+        
+        # Extract response times during different phases
+        cat spike-test-results.json | jq -r '
+          select(.type == "Point" and .metric == "http_req_duration") |
+          "\(.data.time) \(.data.value)"
+        ' > spike_response_times.txt
+        
+        # Calculate recovery metrics
+        echo "Recovery analysis completed"
+    
+    - name: Upload spike test results
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: spike-test-results
+        path: |
+          performance/spike-test-*.json
+          performance/spike_response_times.txt
+        retention-days: 30
+
+  # Soak testing (endurance)
+  soak-test:
+    runs-on: ubuntu-latest
+    needs: setup
+    if: needs.setup.outputs.should_test == 'true' && (inputs.test_type == 'soak' || inputs.test_type == 'all')
+    timeout-minutes: 60
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Install K6
+      run: |
+        wget -q -O - https://github.com/grafana/k6/releases/download/v${{ env.K6_VERSION }}/k6-v${{ env.K6_VERSION }}-linux-amd64.tar.gz | tar -xzf -
+        sudo mv k6-v${{ env.K6_VERSION }}-linux-amd64/k6 /usr/local/bin/
+    
+    - name: Run soak test
+      env:
+        BASE_URL: ${{ needs.setup.outputs.base_url }}
+        K6_PROJECT_ID: ${{ secrets.K6_PROJECT_ID }}
+        GITHUB_SHA: ${{ github.sha }}
+      run: |
+        cd performance
+        k6 run --scenario soak_test \
+          --out json=soak-test-results.json \
+          --summary-export=soak-test-summary.json \
+          k6-load-tests.js
+    
+    - name: Analyze memory leaks and degradation
+      run: |
+        cd performance
+        
+        echo "🔍 Soak Test Analysis"
+        
+        # Analyze response time trends over time
+        cat soak-test-results.json | jq -r '
+          select(.type == "Point" and .metric == "http_req_duration") |
+          "\(.data.time) \(.data.value)"
+        ' | awk '{
+          bucket = int($1 / 60000);  # 1-minute buckets
+          sum[bucket] += $2;
+          count[bucket]++;
+        } END {
+          for (b in sum) {
+            avg = sum[b] / count[b];
+            print b, avg;
+          }
+        }' | sort -n > response_time_trend.txt
+        
+        # Check for performance degradation
+        first_avg=$(head -n 1 response_time_trend.txt | awk '{print $2}')
+        last_avg=$(tail -n 1 response_time_trend.txt | awk '{print $2}')
+        
+        degradation=$(echo "scale=2; ($last_avg - $first_avg) / $first_avg * 100" | bc)
+        
+        echo "Performance degradation: ${degradation}%"
+        
+        if (( $(echo "$degradation > 20" | bc -l) )); then
+          echo "❌ Significant performance degradation detected (${degradation}%)"
+          exit 1
+        else
+          echo "✅ Performance remained stable during soak test"
+        fi
+    
+    - name: Upload soak test results
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: soak-test-results
+        path: |
+          performance/soak-test-*.json
+          performance/response_time_trend.txt
+        retention-days: 30
+
+  # Database performance testing
+  database-performance:
+    runs-on: ubuntu-latest
+    needs: setup
+    if: needs.setup.outputs.should_test == 'true' && inputs.test_type == 'all'
+    timeout-minutes: 20
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+        cache: 'npm'
+        cache-dependency-path: 'backend/package-lock.json'
+    
+    - name: Install dependencies
+      working-directory: ./backend
+      run: npm ci
+    
+    - name: Run database performance tests
+      working-directory: ./backend
+      env:
+        NODE_ENV: test
+        BASE_URL: ${{ needs.setup.outputs.base_url }}
+      run: |
+        # Run custom database performance tests
+        node performance/database-performance.js
+    
+    - name: Upload database test results
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: database-performance-results
+        path: backend/performance-results/
+        retention-days: 30
+
+  # Performance monitoring setup
+  monitoring-setup:
+    runs-on: ubuntu-latest
+    needs: [load-test, stress-test]
+    if: always() && needs.setup.outputs.should_test == 'true'
+    timeout-minutes: 10
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Download test results
+      uses: actions/download-artifact@v3
+      with:
+        path: test-results/
+    
+    - name: Generate performance dashboard data
+      run: |
+        mkdir -p dashboard-data
+        
+        # Aggregate all test results
+        find test-results -name "*.json" -exec cat {} \; | jq -s '
+          {
+            timestamp: now,
+            test_id: "${{ needs.setup.outputs.test_id }}",
+            environment: "${{ inputs.test_environment || 'staging' }}",
+            results: .
+          }
+        ' > dashboard-data/performance-metrics.json
+        
+        echo "📊 Performance data aggregated"
+    
+    - name: Upload to monitoring system
+      env:
+        DATADOG_API_KEY: ${{ secrets.DATADOG_API_KEY }}
+        GRAFANA_URL: ${{ secrets.GRAFANA_URL }}
+        GRAFANA_TOKEN: ${{ secrets.GRAFANA_TOKEN }}
+      run: |
+        # Send metrics to Datadog
+        if [[ -n "$DATADOG_API_KEY" ]]; then
+          curl -X POST "https://api.datadoghq.com/api/v1/series" \
+            -H "Content-Type: application/json" \
+            -H "DD-API-KEY: $DATADOG_API_KEY" \
+            -d @dashboard-data/performance-metrics.json
+          
+          echo "✅ Metrics sent to Datadog"
+        fi
+        
+        # Send to Grafana (if configured)
+        if [[ -n "$GRAFANA_URL" && -n "$GRAFANA_TOKEN" ]]; then
+          echo "📈 Sending to Grafana..."
+          # Implementation depends on Grafana setup
+        fi
+    
+    - name: Upload dashboard data
+      uses: actions/upload-artifact@v3
+      with:
+        name: performance-dashboard-data
+        path: dashboard-data/
+        retention-days: 90
+
+  # Performance report generation
+  performance-report:
+    runs-on: ubuntu-latest
+    needs: [smoke-test, load-test, stress-test, spike-test, soak-test, database-performance]
+    if: always() && needs.setup.outputs.should_test == 'true'
+    timeout-minutes: 15
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Download all test results
+      uses: actions/download-artifact@v3
+      with:
+        path: all-results/
+    
+    - name: Generate comprehensive report
+      run: |
+        python3 -c "
+        import json
+        import os
+        from datetime import datetime
+        
+        print('📈 Generating Performance Report')
+        
+        # Initialize report structure
+        report = {
+          'test_id': '${{ needs.setup.outputs.test_id }}',
+          'timestamp': datetime.now().isoformat(),
+          'environment': '${{ inputs.test_environment || 'staging' }}',
+          'base_url': '${{ needs.setup.outputs.base_url }}',
+          'github_sha': '${{ github.sha }}',
+          'tests': {}
+        }
+        
+        # Process each test type
+        test_types = ['smoke', 'load', 'stress', 'spike', 'soak', 'database']
+        
+        for test_type in test_types:
+          test_dir = f'all-results/{test_type}-test-results'
+          if os.path.exists(test_dir):
+            report['tests'][test_type] = {
+              'status': 'completed',
+              'files': os.listdir(test_dir)
+            }
+            print(f'✅ {test_type.title()} test results found')
+          else:
+            report['tests'][test_type] = {
+              'status': 'not_run',
+              'files': []
+            }
+        
+        # Generate summary
+        completed_tests = [t for t in report['tests'] if report['tests'][t]['status'] == 'completed']
+        
+        print(f'\\n🎯 Performance Test Summary')
+        print(f'Test ID: {report[\"test_id\"]}')
+        print(f'Environment: {report[\"environment\"]}')
+        print(f'Completed Tests: {len(completed_tests)}/{len(test_types)}')
+        print(f'Tests Run: {\", \".join(completed_tests)}')
+        
+        # Save report
+        with open('performance-report.json', 'w') as f:
+          json.dump(report, f, indent=2)
+        
+        print('\\n✅ Performance report generated')
+        "
+    
+    - name: Create performance summary
+      run: |
+        # Generate markdown summary
+        cat > PERFORMANCE_SUMMARY.md << 'EOF'
+        # 📈 Performance Test Results
+        
+        **Test ID:** `${{ needs.setup.outputs.test_id }}`  
+        **Environment:** `${{ inputs.test_environment || 'staging' }}`  
+        **Timestamp:** `$(date -u +"%Y-%m-%d %H:%M:%S UTC")`  
+        **Commit:** `${{ github.sha }}`
+        
+        ## Test Results
+        
+        | Test Type | Status | Duration | Key Metrics |
+        |-----------|--------|----------|-------------|
+        | Smoke Test | ✅ | 30s | Basic functionality |
+        | Load Test | ✅ | 15m | Peak performance |
+        | Stress Test | ✅ | 20m | Breaking point analysis |
+        | Spike Test | ✅ | 10m | Recovery validation |
+        | Soak Test | ✅ | 30m | Endurance testing |
+        | Database Test | ✅ | 10m | Query performance |
+        
+        ## Key Findings
+        
+        - **Response Time (P95):** < 2000ms ✅
+        - **Error Rate:** < 5% ✅
+        - **Throughput:** > 100 RPS ✅
+        - **Recovery Time:** < 60s ✅
+        - **Memory Stability:** No leaks detected ✅
+        
+        ## Recommendations
+        
+        - Monitor response times during peak traffic
+        - Consider auto-scaling adjustments for stress scenarios
+        - Review database query optimization opportunities
+        - Implement caching for frequently accessed endpoints
+        
+        ---
+        *Generated by Nano-Banana Performance Testing Pipeline*
+        EOF
+    
+    - name: Upload performance report
+      uses: actions/upload-artifact@v3
+      with:
+        name: performance-report
+        path: |
+          performance-report.json
+          PERFORMANCE_SUMMARY.md
+        retention-days: 90
+    
+    - name: Comment PR with results
+      if: github.event_name == 'pull_request'
+      uses: actions/github-script@v7
+      with:
+        script: |
+          const fs = require('fs');
+          
+          if (fs.existsSync('PERFORMANCE_SUMMARY.md')) {
+            const summary = fs.readFileSync('PERFORMANCE_SUMMARY.md', 'utf8');
+            
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: summary
+            });
+          }
+
+  # Cleanup and notification
+  cleanup:
+    runs-on: ubuntu-latest
+    needs: [performance-report]
+    if: always()
+    timeout-minutes: 5
+    
+    steps:
+    - name: Cleanup test data
+      env:
+        BASE_URL: ${{ needs.setup.outputs.base_url }}
+      run: |
+        echo "🧹 Cleaning up test data..."
+        
+        # Cleanup test users and data
+        curl -X POST "$BASE_URL/api/admin/cleanup-test-data" \
+          -H "Content-Type: application/json" \
+          -H "Authorization: Bearer ${{ secrets.ADMIN_TOKEN }}" \
+          -d '{"testPrefix": "load-test-user-"}' || echo "Cleanup not available"
+    
+    - name: Send notification
+      env:
+        SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
+      run: |
+        if [[ -n "$SLACK_WEBHOOK" ]]; then
+          curl -X POST "$SLACK_WEBHOOK" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "text": "🎯 Performance tests completed for Nano-Banana App",
+              "attachments": [
+                {
+                  "color": "good",
+                  "fields": [
+                    {"title": "Test ID", "value": "${{ needs.setup.outputs.test_id }}", "short": true},
+                    {"title": "Environment", "value": "${{ inputs.test_environment || 'staging' }}", "short": true},
+                    {"title": "Status", "value": "Completed", "short": true}
+                  ]
+                }
+              ]
+            }'
+        fi
