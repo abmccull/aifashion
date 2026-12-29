@@ -35,7 +35,7 @@ aifashion/
 
 ## Prerequisites
 
-- Node.js 20
+- Node.js 20.19.5 or newer (the backend sanitizer dependency requires this)
 - npm 10
 - A Supabase project if you want auth or data beyond local UI work
 - Redis if you want queues and distributed rate limits

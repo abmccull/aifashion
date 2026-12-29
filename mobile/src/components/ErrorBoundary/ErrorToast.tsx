@@ -73,14 +73,14 @@ const ErrorToast = ({ text1, text2, props, hide }: any) => {
 const WarningToast = ({ text1, text2, hide }: any) => (
   <View style={styles.warningContainer}>
     <View style={styles.iconContainer}>
-      <Ionicons name="warning" size={24} color={COLORS.warning} />
+      <Ionicons name="warning" size={24} color={COLORS.neutral[900]} />
     </View>
     
     <View style={styles.textContainer}>
-      <Text style={[styles.title, { color: COLORS.warning }]} numberOfLines={1}>
+      <Text style={[styles.title, { color: COLORS.neutral[900] }]} numberOfLines={1}>
         {text1}
       </Text>
-      <Text style={[styles.message, { color: COLORS.warning }]} numberOfLines={2}>
+      <Text style={[styles.message, { color: COLORS.neutral[800] }]} numberOfLines={2}>
         {text2}
       </Text>
     </View>
@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
   },
   warningContainer: {
     alignItems: 'center',
-    backgroundColor: COLORS.warning,
+    backgroundColor: '#FFF6D8',
     borderLeftColor: COLORS.warning,
     borderLeftWidth: 4,
     borderRadius: 8,
