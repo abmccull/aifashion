@@ -18,6 +18,9 @@ module.exports = async () => {
   process.env.REDIS_HOST = 'localhost';
   process.env.REDIS_PORT = '6379';
   process.env.GEMINI_API_KEY = 'test-gemini-key';
+  process.env.STRIPE_SECRET_KEY = 'sk_test_placeholder';
+  process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test_placeholder';
+  process.env.STRIPE_PUBLISHABLE_KEY = 'pk_test_placeholder';
   
   // Ensure test directories exist
   try {

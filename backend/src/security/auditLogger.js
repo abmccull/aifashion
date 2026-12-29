@@ -89,6 +89,9 @@ class SecurityAuditLogger {
     this.flushInterval = setInterval(() => {
       this.flushEvents();
     }, 5000); // Flush every 5 seconds
+    if (this.flushInterval && typeof this.flushInterval.unref === 'function') {
+      this.flushInterval.unref();
+    }
   }
 
   /**
@@ -337,7 +340,12 @@ class SecurityAuditLogger {
       if (typeof value === 'string') {
         // Remove control characters and limit length
         sanitized[key] = value
-          .replace(/[\x00-\x1F\x7F]/g, '') // Remove control characters
+          .split('')
+          .filter((char) => {
+            const code = char.charCodeAt(0);
+            return code > 31 && code !== 127;
+          })
+          .join('')
           .substring(0, 1000); // Limit to 1000 chars
       } else if (typeof value === 'object' && value !== null) {
         // Recursively sanitize objects

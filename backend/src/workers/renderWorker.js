@@ -63,7 +63,8 @@ module.exports = async function renderWorker(job) {
     // Step 3: Generate virtual try-on using AI
     await job.progress(50);
     let tryOnResult;
-    
+    let aiError = null;
+
     try {
       // Attempt to use Gemini/external API for generation
       tryOnResult = await geminiIntegration.generateVirtualTryOn({
@@ -79,8 +80,9 @@ module.exports = async function renderWorker(job) {
           garmentAnalysis: garmentData.analysis
         }
       });
-    } catch (aiError) {
-      logger.warn('AI generation failed, using fallback compositing:', aiError.message);
+    } catch (generationError) {
+      aiError = generationError;
+      logger.warn('AI generation failed, using fallback compositing:', generationError.message);
       
       // Fallback to image compositing
       tryOnResult = await fallbackComposite(

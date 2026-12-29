@@ -174,7 +174,7 @@ const DefaultErrorFallback: React.FC<ErrorFallbackProps> = ({
 
   const getErrorIcon = () => {
     if (!isOnline) {
-      return "wifi-off";
+      return "cloud-offline";
     }
     
     if (retryCount >= 3) {
@@ -194,7 +194,7 @@ const DefaultErrorFallback: React.FC<ErrorFallbackProps> = ({
           <Ionicons 
             name={getErrorIcon()} 
             size={isTablet ? 80 : 64} 
-            color={COLORS.error[500]} 
+            color={COLORS.error} 
           />
         </View>
         
@@ -257,106 +257,106 @@ const DefaultErrorFallback: React.FC<ErrorFallbackProps> = ({
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.neutral[50],
-  },
-  tabletContainer: {
-    paddingHorizontal: 80,
-  },
-  content: {
-    flex: 1,
-    justifyContent: 'center',
+  button: {
     alignItems: 'center',
-    paddingHorizontal: 32,
-    paddingVertical: 48,
-  },
-  tabletContent: {
-    paddingHorizontal: 64,
-    paddingVertical: 80,
-  },
-  iconContainer: {
-    marginBottom: 24,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: COLORS.neutral[900],
-    textAlign: 'center',
-    marginBottom: 16,
-  },
-  tabletTitle: {
-    fontSize: 32,
-    marginBottom: 24,
-  },
-  message: {
-    fontSize: 16,
-    color: COLORS.neutral[600],
-    textAlign: 'center',
-    lineHeight: 24,
-    marginBottom: 24,
-    maxWidth: 400,
-  },
-  tabletMessage: {
-    fontSize: 18,
-    marginBottom: 32,
-    maxWidth: 500,
-  },
-  contextText: {
-    fontSize: 12,
-    color: COLORS.neutral[400],
-    textAlign: 'center',
-    marginBottom: 24,
-    fontFamily: 'monospace',
+    borderRadius: 12,
+    flexDirection: 'row',
+    gap: 8,
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 16,
   },
   buttonContainer: {
     flexDirection: 'column',
     gap: 12,
-    width: '100%',
     maxWidth: 280,
-  },
-  button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 16,
-    borderRadius: 12,
-    gap: 8,
-  },
-  retryButton: {
-    backgroundColor: COLORS.primary[500],
-  },
-  restartButton: {
-    backgroundColor: COLORS.error[500],
+    width: '100%',
   },
   buttonText: {
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
   },
+  container: {
+    backgroundColor: COLORS.neutral[50],
+    flex: 1,
+  },
+  content: {
+    alignItems: 'center',
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+    paddingVertical: 48,
+  },
+  contextText: {
+    color: COLORS.neutral[400],
+    fontFamily: 'monospace',
+    fontSize: 12,
+    marginBottom: 24,
+    textAlign: 'center',
+  },
   debugContainer: {
-    marginTop: 32,
-    padding: 16,
     backgroundColor: COLORS.neutral[100],
     borderRadius: 8,
+    marginTop: 32,
+    padding: 16,
     width: '100%',
   },
-  debugTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.neutral[700],
-    marginBottom: 8,
-  },
   debugScroll: {
-    maxHeight: 120,
     marginBottom: 8,
+    maxHeight: 120,
   },
   debugText: {
-    fontSize: 12,
     color: COLORS.neutral[600],
     fontFamily: 'monospace',
+    fontSize: 12,
     lineHeight: 16,
+  },
+  debugTitle: {
+    color: COLORS.neutral[700],
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  iconContainer: {
+    marginBottom: 24,
+  },
+  message: {
+    color: COLORS.neutral[600],
+    fontSize: 16,
+    lineHeight: 24,
+    marginBottom: 24,
+    maxWidth: 400,
+    textAlign: 'center',
+  },
+  restartButton: {
+    backgroundColor: COLORS.error,
+  },
+  retryButton: {
+    backgroundColor: COLORS.primary[500],
+  },
+  tabletContainer: {
+    paddingHorizontal: 80,
+  },
+  tabletContent: {
+    paddingHorizontal: 64,
+    paddingVertical: 80,
+  },
+  tabletMessage: {
+    fontSize: 18,
+    marginBottom: 32,
+    maxWidth: 500,
+  },
+  tabletTitle: {
+    fontSize: 32,
+    marginBottom: 24,
+  },
+  title: {
+    color: COLORS.neutral[900],
+    fontSize: 24,
+    fontWeight: '700',
+    marginBottom: 16,
+    textAlign: 'center',
   },
 });
 

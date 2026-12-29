@@ -1008,8 +1008,8 @@ pipeline {
                                 const securityTesting = require('./src/security/automatedSecurityTesting');
                                 securityTesting.runSecurityGate('commit_gate', {
                                     workingDir: process.cwd(),
-                                    branch: '${env.BRANCH_NAME}',
-                                    commit: '${env.GIT_COMMIT}'
+                                    branch: '\${env.BRANCH_NAME}',
+                                    commit: '\${env.GIT_COMMIT}'
                                 }).then(result => {
                                     console.log(JSON.stringify(result, null, 2));
                                     if (result.gate_result !== 'passed') {

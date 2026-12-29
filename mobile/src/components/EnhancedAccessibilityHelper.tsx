@@ -3,12 +3,10 @@ import {
   AccessibilityInfo, 
   findNodeHandle, 
   Platform, 
-  TouchableOpacity, 
-  TextInput, 
-  View, 
-  Text, 
-  ScrollView, 
-  Modal
+  TouchableOpacity,
+  View,
+  Text,
+  ScrollView,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
@@ -16,7 +14,7 @@ import * as Haptics from 'expo-haptics';
 export class EnhancedAccessibilityHelper {
   // Screen reader announcements with priority support
   static announce(message: string, options?: { priority?: 'low' | 'high'; delay?: number }) {
-    const { priority = 'low', delay = 0 } = options || {};
+    const { delay = 0 } = options || {};
     
     const announceMessage = () => {
       if (Platform.OS === 'ios') {
@@ -161,12 +159,11 @@ export const AccessibleHeading: React.FC<{
   level: 1 | 2 | 3 | 4 | 5 | 6;
   children: React.ReactNode;
   style?: any;
-}> = ({ level, children, style }) => {
+}> = ({ level: _level, children, style }) => {
   return (
     <Text 
       style={style}
       accessibilityRole="header"
-      accessibilityLevel={level}
     >
       {children}
     </Text>
@@ -180,7 +177,7 @@ export const AccessibleImage: React.FC<{
   decorative?: boolean;
   style?: any;
   children?: React.ReactNode;
-}> = ({ source, alt, decorative = false, style, children }) => {
+}> = ({ source: _source, alt, decorative = false, style, children }) => {
   return (
     <View
       style={style}
@@ -311,12 +308,10 @@ export const EnhancedAccessibleList: React.FC<{
       )}
       <ScrollView
         accessibilityLabel={`${accessibilityLabel}, ${data.length} items`}
-        accessibilityRole="list"
       >
         {data.map((item, index) => (
-          <View 
+          <View
             key={keyExtractor(item, index)}
-            accessibilityRole="listitem"
           >
             {renderItem({ item, index })}
           </View>

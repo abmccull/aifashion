@@ -1,5 +1,5 @@
 import React, { useEffect, useState, ReactNode } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Animated, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
 import * as Haptics from 'expo-haptics';
@@ -114,7 +114,7 @@ export const OfflineHandler: React.FC<Props> = ({
       context: 'OfflineHandler',
       customData: {
         networkType: networkState.type,
-        wasOffline: wasOffline,
+        wasOffline,
         retryCallbackCount: retryCallbacks.length,
       },
     }, 'low');
@@ -205,7 +205,6 @@ export const OfflineHandler: React.FC<Props> = ({
     return `Connected via ${networkState.type}`;
   };
 
-  const { width } = Dimensions.get('window');
   const bannerHeight = 60;
 
   return (
@@ -348,40 +347,18 @@ export const useNetworkState = () => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  
-  offlineBanner: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 60,
-    backgroundColor: COLORS.error[600],
-    zIndex: 1000,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 5,
-  },
-  
   bannerContent: {
+    alignItems: 'center',
     flex: 1,
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingTop: 20, // Account for status bar
   },
   
   bannerLeft: {
-    flexDirection: 'row',
     alignItems: 'center',
+    flexDirection: 'row',
     flex: 1,
   },
   
@@ -392,20 +369,8 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   
-  retryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.neutral[100],
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
-    gap: 4,
-  },
-  
-  retryButtonText: {
-    color: COLORS.neutral[800],
-    fontSize: 12,
-    fontWeight: '600',
+  container: {
+    flex: 1,
   },
   
   content: {
@@ -414,6 +379,40 @@ const styles = StyleSheet.create({
   
   contentWithBanner: {
     marginTop: 60, // Height of the banner
+  },
+  
+  offlineBanner: {
+    backgroundColor: COLORS.error,
+    elevation: 5,
+    height: 60,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    top: 0,
+    zIndex: 1000,
+  },
+  
+  retryButton: {
+    alignItems: 'center',
+    backgroundColor: COLORS.neutral[100],
+    borderRadius: 6,
+    flexDirection: 'row',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  
+  retryButtonText: {
+    color: COLORS.neutral[800],
+    fontSize: 12,
+    fontWeight: '600',
   },
 });
 

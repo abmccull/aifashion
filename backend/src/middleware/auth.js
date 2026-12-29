@@ -26,7 +26,8 @@ const extractToken = (req) => {
   
   // DEPRECATED: Query param tokens are a security risk
   // Only allow for WebSocket upgrade requests with strict validation
-  if (req.query.token && req.headers.upgrade === 'websocket') {
+  const upgradeHeader = req.headers && (req.headers.upgrade || req.headers.Upgrade);
+  if (req.query && req.query.token && String(upgradeHeader || '').toLowerCase() === 'websocket') {
     logger.warn('Token in query params detected (WebSocket)', {
       ip: req.ip,
       path: req.path

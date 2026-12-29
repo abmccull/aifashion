@@ -36,62 +36,9 @@ export default function WardrobeScreen({ navigation }: Props) {
   const [selectedFilter, setSelectedFilter] = useState<string>('all');
 
   useEffect(() => {
-    // Mock data - in real app, load from storage/API
-    const mockItems: WardrobeItem[] = [
-      {
-        id: '1',
-        tryOnResult: {
-          id: '1',
-          userLookId: 'user1',
-          outfitItemId: 'outfit1',
-          resultImageUri: 'https://via.placeholder.com/300x400/7B68EE/ffffff?text=Try-On+1',
-          confidence: 0.92,
-          createdAt: new Date(Date.now() - 86400000),
-          saved: true,
-          styleRecommendations: [],
-        },
-        name: 'Summer Casual Look',
-        tags: ['casual', 'summer', 'comfortable'],
-        favorite: true,
-        createdAt: new Date(Date.now() - 86400000),
-      },
-      {
-        id: '2',
-        tryOnResult: {
-          id: '2',
-          userLookId: 'user1',
-          outfitItemId: 'outfit2',
-          resultImageUri: 'https://via.placeholder.com/300x400/EC4899/ffffff?text=Try-On+2',
-          confidence: 0.87,
-          createdAt: new Date(Date.now() - 172800000),
-          saved: true,
-          styleRecommendations: [],
-        },
-        name: 'Office Professional',
-        tags: ['formal', 'work', 'professional'],
-        favorite: false,
-        createdAt: new Date(Date.now() - 172800000),
-      },
-      {
-        id: '3',
-        tryOnResult: {
-          id: '3',
-          userLookId: 'user1',
-          outfitItemId: 'outfit3',
-          resultImageUri: 'https://via.placeholder.com/300x400/8B5CF6/ffffff?text=Try-On+3',
-          confidence: 0.95,
-          createdAt: new Date(Date.now() - 259200000),
-          saved: true,
-          styleRecommendations: [],
-        },
-        name: 'Weekend Chic',
-        tags: ['weekend', 'chic', 'stylish'],
-        favorite: true,
-        createdAt: new Date(Date.now() - 259200000),
-      },
-    ];
-    setWardrobeItems(mockItems);
-    setFilteredItems(mockItems);
+    // Wardrobe items load from the API once that client path is connected.
+    setWardrobeItems([]);
+    setFilteredItems([]);
   }, []);
 
   useEffect(() => {
@@ -143,7 +90,7 @@ export default function WardrobeScreen({ navigation }: Props) {
     );
   };
 
-  const shareItem = (item: WardrobeItem) => {
+  const shareItem = (_item: WardrobeItem) => {
     Alert.alert(
       'Share',
       'Sharing functionality would be implemented here.',
@@ -248,6 +195,8 @@ export default function WardrobeScreen({ navigation }: Props) {
         <TouchableOpacity 
           style={styles.emptyButton} 
           onPress={() => navigation.navigate('Home')}
+          accessibilityRole="button"
+          accessibilityLabel="Start try-on"
         >
           <Text style={styles.emptyButtonText}>Start Try-On</Text>
         </TouchableOpacity>
@@ -296,51 +245,133 @@ export default function WardrobeScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  activeFilterButton: {
+    backgroundColor: COLORS.primary[500],
+  },
+  activeFilterButtonText: {
+    color: '#fff',
+  },
+  confidenceIndicator: {
+    backgroundColor: COLORS.success,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.xs,
+    paddingVertical: 2,
+  },
+  confidenceText: {
+    color: '#fff',
+    fontSize: TYPOGRAPHY.fontSizes.xs,
+    fontWeight: TYPOGRAPHY.fontWeights.semibold,
+  },
   container: {
-    flex: 1,
     backgroundColor: COLORS.neutral[50],
+    flex: 1,
   },
-  header: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.neutral[200],
+  emptyButton: {
+    backgroundColor: COLORS.primary[500],
+    borderRadius: RADIUS.lg,
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: SPACING.md,
   },
-  title: {
-    fontSize: TYPOGRAPHY.fontSizes['2xl'],
-    fontWeight: TYPOGRAPHY.fontWeights.bold,
-    color: COLORS.neutral[900],
-    marginBottom: SPACING.xs,
-  },
-  subtitle: {
+  emptyButtonText: {
+    color: '#fff',
     fontSize: TYPOGRAPHY.fontSizes.base,
+    fontWeight: TYPOGRAPHY.fontWeights.semibold,
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.xl,
+  },
+  emptyEmoji: {
+    fontSize: 80,
+    marginBottom: SPACING.lg,
+  },
+  emptySubtitle: {
     color: COLORS.neutral[600],
+    fontSize: TYPOGRAPHY.fontSizes.base,
+    lineHeight: TYPOGRAPHY.lineHeights.relaxed * TYPOGRAPHY.fontSizes.base,
+    marginBottom: SPACING.xl,
+    textAlign: 'center',
+  },
+  emptyTitle: {
+    color: COLORS.neutral[900],
+    fontSize: TYPOGRAPHY.fontSizes.xl,
+    fontWeight: TYPOGRAPHY.fontWeights.semibold,
+    marginBottom: SPACING.sm,
+    textAlign: 'center',
+  },
+  favoriteIcon: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    borderRadius: RADIUS.full,
+    height: 28,
+    justifyContent: 'center',
+    width: 28,
+  },
+  favoriteText: {
+    fontSize: 14,
+  },
+  filterButton: {
+    backgroundColor: COLORS.neutral[100],
+    borderRadius: RADIUS.full,
+    marginRight: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+  },
+  filterButtonText: {
+    color: COLORS.neutral[700],
+    fontSize: TYPOGRAPHY.fontSizes.sm,
+    fontWeight: TYPOGRAPHY.fontWeights.medium,
   },
   filtersContainer: {
-    paddingVertical: SPACING.md,
-    borderBottomWidth: 1,
     borderBottomColor: COLORS.neutral[200],
+    borderBottomWidth: 1,
+    paddingVertical: SPACING.md,
   },
   filtersList: {
     paddingHorizontal: SPACING.md,
   },
-  filterButton: {
+  header: {
+    borderBottomColor: COLORS.neutral[200],
+    borderBottomWidth: 1,
     paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.neutral[100],
-    marginRight: SPACING.sm,
+    paddingVertical: SPACING.lg,
   },
-  activeFilterButton: {
-    backgroundColor: COLORS.primary[500],
+  itemDate: {
+    color: 'rgba(255, 255, 255, 0.8)',
+    fontSize: TYPOGRAPHY.fontSizes.xs,
   },
-  filterButtonText: {
-    fontSize: TYPOGRAPHY.fontSizes.sm,
-    fontWeight: TYPOGRAPHY.fontWeights.medium,
-    color: COLORS.neutral[700],
+  itemFooter: {
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    borderRadius: RADIUS.sm,
+    padding: SPACING.xs,
   },
-  activeFilterButtonText: {
+  itemHeader: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  itemImage: {
+    height: '100%',
+    resizeMode: 'cover',
+    width: '100%',
+  },
+  itemName: {
     color: '#fff',
+    fontSize: TYPOGRAPHY.fontSizes.sm,
+    fontWeight: TYPOGRAPHY.fontWeights.semibold,
+    marginBottom: 2,
+  },
+  itemOverlay: {
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    bottom: 0,
+    justifyContent: 'space-between',
+    left: 0,
+    padding: SPACING.sm,
+    position: 'absolute',
+    right: 0,
+    top: 0,
   },
   listContainer: {
     paddingHorizontal: SPACING.md,
@@ -349,110 +380,28 @@ const styles = StyleSheet.create({
   row: {
     justifyContent: 'space-between',
   },
+  subtitle: {
+    color: COLORS.neutral[600],
+    fontSize: TYPOGRAPHY.fontSizes.base,
+  },
+  title: {
+    color: COLORS.neutral[900],
+    fontSize: TYPOGRAPHY.fontSizes['2xl'],
+    fontWeight: TYPOGRAPHY.fontWeights.bold,
+    marginBottom: SPACING.xs,
+  },
   wardrobeItem: {
-    width: itemWidth,
+    backgroundColor: COLORS.neutral[200],
+    borderRadius: RADIUS.lg,
+    elevation: 3,
     height: itemWidth * 1.3,
     marginBottom: SPACING.md,
-    borderRadius: RADIUS.lg,
     overflow: 'hidden',
-    backgroundColor: COLORS.neutral[200],
     position: 'relative',
     shadowColor: COLORS.neutral[900],
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
-    elevation: 3,
-  },
-  itemImage: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
-  },
-  itemOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
-    justifyContent: 'space-between',
-    padding: SPACING.sm,
-  },
-  itemHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  favoriteIcon: {
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    borderRadius: RADIUS.full,
-    width: 28,
-    height: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  favoriteText: {
-    fontSize: 14,
-  },
-  confidenceIndicator: {
-    backgroundColor: COLORS.success,
-    paddingHorizontal: SPACING.xs,
-    paddingVertical: 2,
-    borderRadius: RADIUS.sm,
-  },
-  confidenceText: {
-    color: '#fff',
-    fontSize: TYPOGRAPHY.fontSizes.xs,
-    fontWeight: TYPOGRAPHY.fontWeights.semibold,
-  },
-  itemFooter: {
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
-    borderRadius: RADIUS.sm,
-    padding: SPACING.xs,
-  },
-  itemName: {
-    color: '#fff',
-    fontSize: TYPOGRAPHY.fontSizes.sm,
-    fontWeight: TYPOGRAPHY.fontWeights.semibold,
-    marginBottom: 2,
-  },
-  itemDate: {
-    color: 'rgba(255, 255, 255, 0.8)',
-    fontSize: TYPOGRAPHY.fontSizes.xs,
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: SPACING.xl,
-  },
-  emptyEmoji: {
-    fontSize: 80,
-    marginBottom: SPACING.lg,
-  },
-  emptyTitle: {
-    fontSize: TYPOGRAPHY.fontSizes.xl,
-    fontWeight: TYPOGRAPHY.fontWeights.semibold,
-    color: COLORS.neutral[900],
-    marginBottom: SPACING.sm,
-    textAlign: 'center',
-  },
-  emptySubtitle: {
-    fontSize: TYPOGRAPHY.fontSizes.base,
-    color: COLORS.neutral[600],
-    textAlign: 'center',
-    lineHeight: TYPOGRAPHY.lineHeights.relaxed * TYPOGRAPHY.fontSizes.base,
-    marginBottom: SPACING.xl,
-  },
-  emptyButton: {
-    backgroundColor: COLORS.primary[500],
-    paddingHorizontal: SPACING.xl,
-    paddingVertical: SPACING.md,
-    borderRadius: RADIUS.lg,
-  },
-  emptyButtonText: {
-    color: '#fff',
-    fontSize: TYPOGRAPHY.fontSizes.base,
-    fontWeight: TYPOGRAPHY.fontWeights.semibold,
+    width: itemWidth,
   },
 });

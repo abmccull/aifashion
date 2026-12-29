@@ -18,7 +18,7 @@ require('dotenv').config();
 // Import configurations and middleware
 const config = require('./config/environment');
 const logger = require('./utils/logger');
-const errorHandler = require('./middleware/errorHandler');
+const { errorHandler } = require('./middleware/errorHandler');
 const authMiddleware = require('./middleware/auth');
 const validationMiddleware = require('./middleware/validation');
 const rateLimitMiddleware = require('./middleware/rateLimit');
@@ -117,23 +117,16 @@ if (config.NODE_ENV === 'production' && cluster.isMaster) {
   // Strict CORS configuration
   const corsOptions = {
     origin: function(origin, callback) {
-      // Allow requests with no origin only for specific paths
-      if (!origin && req.path === '/health') {
+      // Native mobile clients and same-origin probes often omit Origin.
+      if (!origin) {
         return callback(null, true);
       }
-      
-      // Strict origin checking even in development
+
       if (config.CORS_ORIGINS.includes(origin)) {
         return callback(null, true);
       }
-      
-      // Log rejected CORS attempts
-      logger.warn('CORS rejection', {
-        origin,
-        ip: req.ip,
-        path: req.path
-      });
-      
+
+      logger.warn('CORS rejection', { origin });
       callback(new Error('Not allowed by CORS'));
     },
     credentials: true,
@@ -236,12 +229,13 @@ if (config.NODE_ENV === 'production' && cluster.isMaster) {
   app.use('/health', healthRoutes);
 
   // API Routes (v1)
-  app.use('/v1/looks', validationMiddleware, looksRoutes);
-  app.use('/v1/base-looks', authMiddleware.required, validationMiddleware, baseLooksRoutes);
-  app.use('/v1/try-on', authMiddleware.required, validationMiddleware, tryOnRoutes);
-  app.use('/v1/wardrobe', authMiddleware, validationMiddleware, wardrobeRoutes);
-  app.use('/v1/renders', authMiddleware, validationMiddleware, renderRoutes);
-  app.use('/v1/receipt', validationMiddleware, receiptRoutes);
+  const validateRequest = validationMiddleware.handleValidationResult;
+  app.use('/v1/looks', validateRequest, looksRoutes);
+  app.use('/v1/base-looks', authMiddleware.required, validateRequest, baseLooksRoutes);
+  app.use('/v1/try-on', authMiddleware.required, validateRequest, tryOnRoutes);
+  app.use('/v1/wardrobe', authMiddleware.required, validateRequest, wardrobeRoutes);
+  app.use('/v1/renders', authMiddleware.required, validateRequest, renderRoutes);
+  app.use('/v1/receipt', validateRequest, receiptRoutes);
 
   // Legacy API support (redirect to v1)
   app.use('/api/v1/*', (req, res) => {
@@ -257,10 +251,25 @@ if (config.NODE_ENV === 'production' && cluster.isMaster) {
     });
     
     socket.on('join_room', (data) => {
-      if (data?.userId) {
-        socket.join(`user_${data.userId}`);
-        logger.info(`User ${data.userId} joined room`, { socketId: socket.id });
-        socket.emit('room_joined', { userId: data.userId });
+      const token = data?.token || socket.handshake.auth?.token;
+      if (!token || !data?.userId) {
+        socket.emit('room_join_error', { error: 'Authentication required' });
+        return;
+      }
+
+      try {
+        const verified = require('./security').tokenManager.verifyToken(token);
+        const tokenUserId = verified.userId || verified.sub;
+        if (!tokenUserId || tokenUserId !== data.userId) {
+          socket.emit('room_join_error', { error: 'Unauthorized room join' });
+          return;
+        }
+        socket.join(`user_${tokenUserId}`);
+        logger.info(`User ${tokenUserId} joined room`, { socketId: socket.id });
+        socket.emit('room_joined', { userId: tokenUserId });
+      } catch (error) {
+        logger.warn('WebSocket room join rejected', { error: error.message, socketId: socket.id });
+        socket.emit('room_join_error', { error: 'Invalid token' });
       }
     });
 
@@ -359,17 +368,21 @@ if (config.NODE_ENV === 'production' && cluster.isMaster) {
     process.exit(1);
   });
 
-  // Start server
+  // Start server unless imported by tests
   const PORT = config.PORT || 3000;
-  server.listen(PORT, () => {
-    logger.info(`Nano-Banana API Server (Worker ${process.pid}) running on port ${PORT}`, {
-      environment: config.NODE_ENV,
-      port: PORT,
-      workerId: process.pid,
-      healthCheck: `http://localhost:${PORT}/health`,
-      apiDocs: `http://localhost:${PORT}/v1`
+  if (process.env.NODE_ENV !== 'test') {
+    server.listen(PORT, () => {
+      logger.info(`Nano-Banana API Server (Worker ${process.pid}) running on port ${PORT}`, {
+        environment: config.NODE_ENV,
+        port: PORT,
+        workerId: process.pid,
+        healthCheck: `http://localhost:${PORT}/health`,
+        apiDocs: `http://localhost:${PORT}/v1`
+      });
     });
-  });
+  }
 
   module.exports = { app, server, io };
 }
+
+module.exports = module.exports || {};

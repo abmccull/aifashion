@@ -6,8 +6,6 @@ import Animated, {
   withRepeat,
   withTiming,
   withSequence,
-  withDelay,
-  interpolate,
   Easing,
 } from 'react-native-reanimated';
 import { theme } from '../theme/theme';
@@ -19,6 +17,55 @@ interface LoadingFashionProps {
   color?: string;
   message?: string;
 }
+
+interface SpinnerDotProps {
+  delay: number;
+  radius: number;
+  itemSize: number;
+  color: string;
+  rotation: Animated.SharedValue<number>;
+  scale: Animated.SharedValue<number>;
+  opacity: Animated.SharedValue<number>;
+}
+
+const SpinnerDot: React.FC<SpinnerDotProps> = ({
+  delay,
+  radius,
+  itemSize,
+  color,
+  rotation,
+  scale,
+  opacity,
+}) => {
+  const animatedStyle = useAnimatedStyle(() => {
+    const rotationDegree = rotation.value + delay;
+    const x = Math.cos((rotationDegree * Math.PI) / 180) * radius;
+    const y = Math.sin((rotationDegree * Math.PI) / 180) * radius;
+
+    return {
+      transform: [
+        { translateX: x },
+        { translateY: y },
+        { scale: scale.value },
+      ],
+      opacity: opacity.value,
+    };
+  });
+
+  return (
+    <Animated.View
+      style={[
+        styles.spinnerItem,
+        {
+          width: itemSize,
+          height: itemSize,
+          backgroundColor: color,
+        },
+        animatedStyle,
+      ]}
+    />
+  );
+};
 
 export const LoadingFashion: React.FC<LoadingFashionProps> = ({
   size = 'medium',
@@ -68,48 +115,24 @@ export const LoadingFashion: React.FC<LoadingFashionProps> = ({
     );
   }, []);
 
-  // Fashion-inspired spinning elements
-  const createSpinnerElement = (delay: number, radius: number, itemSize: number) => {
-    const animatedStyle = useAnimatedStyle(() => {
-      const rotationDegree = rotation.value + delay;
-      const x = Math.cos((rotationDegree * Math.PI) / 180) * radius;
-      const y = Math.sin((rotationDegree * Math.PI) / 180) * radius;
-      
-      return {
-        transform: [
-          { translateX: x },
-          { translateY: y },
-          { scale: scale.value },
-        ],
-        opacity: opacity.value,
-      };
-    });
-
-    return (
-      <Animated.View
-        key={delay}
-        style={[
-          styles.spinnerItem,
-          {
-            width: itemSize,
-            height: itemSize,
-            backgroundColor: color,
-          },
-          animatedStyle,
-        ]}
-      />
-    );
-  };
-
-  const elements = [];
   const numElements = 8;
   const radius = containerSize * 0.35;
   const itemSize = containerSize * 0.15;
-
-  for (let i = 0; i < numElements; i++) {
-    const delay = (i * 360) / numElements;
-    elements.push(createSpinnerElement(delay, radius, itemSize));
-  }
+  const elements = Array.from({ length: numElements }, (_, index) => {
+    const delay = (index * 360) / numElements;
+    return (
+      <SpinnerDot
+        key={delay}
+        delay={delay}
+        radius={radius}
+        itemSize={itemSize}
+        color={color}
+        rotation={rotation}
+        scale={scale}
+        opacity={opacity}
+      />
+    );
+  });
 
   return (
     <View style={[styles.container, { width: containerSize, height: containerSize }]}>
@@ -123,7 +146,7 @@ export const LoadingFashion: React.FC<LoadingFashionProps> = ({
           styles.centerDot,
           {
             backgroundColor: color,
-            opacity: opacity,
+            opacity,
           },
           useAnimatedStyle(() => ({
             transform: [{ scale: scale.value * 0.8 }],
@@ -196,55 +219,55 @@ export const FashionCardSkeleton: React.FC<{
 };
 
 const styles = StyleSheet.create({
-  container: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  spinner: {
-    position: 'relative',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  spinnerItem: {
-    position: 'absolute',
-    borderRadius: 9999,
-    shadowColor: theme.colors.primary[500],
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 3,
-  },
   centerDot: {
-    position: 'absolute',
-    width: 8,
-    height: 8,
     borderRadius: 4,
+    elevation: 2,
+    height: 8,
+    position: 'absolute',
     shadowColor: theme.colors.primary[500],
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.3,
     shadowRadius: 2,
-    elevation: 2,
+    width: 8,
+  },
+  container: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   shimmerContainer: {
     backgroundColor: theme.colors.neutral[200],
     overflow: 'hidden',
   },
   shimmerGradient: {
-    width: '100%',
-    height: '100%',
     backgroundColor: theme.colors.neutral.white,
+    height: '100%',
     opacity: 0.5,
+    width: '100%',
   },
   skeletonCard: {
     backgroundColor: theme.colors.neutral.white,
     borderRadius: theme.radius.lg,
-    padding: theme.spacing.sm,
     marginBottom: theme.spacing.base,
+    padding: theme.spacing.sm,
     ...theme.shadows.sm,
   },
   skeletonContent: {
-    paddingTop: theme.spacing.sm,
     gap: theme.spacing.xs,
+    paddingTop: theme.spacing.sm,
+  },
+  spinner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  spinnerItem: {
+    borderRadius: 9999,
+    elevation: 3,
+    position: 'absolute',
+    shadowColor: theme.colors.primary[500],
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
   },
 });
 

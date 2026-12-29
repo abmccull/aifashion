@@ -1,5 +1,3 @@
-import { RipenessStage } from '@/types';
-
 /**
  * Format date to readable string
  */
@@ -50,51 +48,6 @@ export const clamp = (value: number, min: number, max: number): number => {
  */
 export const lerp = (start: number, end: number, factor: number): number => {
   return start + factor * (end - start);
-};
-
-/**
- * Convert ripeness score to stage
- */
-export const scoreToRipenessStage = (score: number): RipenessStage => {
-  if (score <= 2) return RipenessStage.GREEN;
-  if (score <= 4) return RipenessStage.YELLOW_GREEN;
-  if (score <= 6) return RipenessStage.YELLOW;
-  if (score <= 8) return RipenessStage.YELLOW_BROWN;
-  if (score <= 9) return RipenessStage.BROWN;
-  return RipenessStage.OVERRIPE;
-};
-
-/**
- * Get ripeness stage description
- */
-export const getRipenessDescription = (stage: RipenessStage): string => {
-  switch (stage) {
-    case RipenessStage.GREEN:
-      return 'Unripe - Wait several days before eating';
-    case RipenessStage.YELLOW_GREEN:
-      return 'Getting there - Perfect for cooking in 2-3 days';
-    case RipenessStage.YELLOW:
-      return 'Perfect - Great for eating fresh or smoothies';
-    case RipenessStage.YELLOW_BROWN:
-      return 'Very ripe - Excellent for baking and smoothies';
-    case RipenessStage.BROWN:
-      return 'Overripe - Best used for banana bread or smoothies';
-    case RipenessStage.OVERRIPE:
-      return 'Too ripe - Consider composting or very sweet recipes';
-    default:
-      return 'Unknown ripeness level';
-  }
-};
-
-/**
- * Calculate days to optimal ripeness
- */
-export const calculateDaysToOptimal = (currentScore: number): number => {
-  const optimalScore = 6; // Yellow stage
-  if (currentScore >= optimalScore) return 0;
-  
-  // Rough estimate: 1 point per day
-  return Math.ceil(optimalScore - currentScore);
 };
 
 /**

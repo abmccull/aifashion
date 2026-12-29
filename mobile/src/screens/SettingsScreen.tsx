@@ -12,7 +12,7 @@ import {
 import { StackScreenProps } from '@react-navigation/stack';
 
 import { RootStackParamList, UserPreferences } from '@/types';
-import { COLORS, SPACING, TYPOGRAPHY, RADIUS } from '@/constants';
+import { COLORS, SPACING, TYPOGRAPHY } from '@/constants';
 
 type Props = StackScreenProps<RootStackParamList, 'Settings'>;
 
@@ -36,11 +36,12 @@ export default function SettingsScreen({ navigation }: Props) {
     notifications: true,
     cameraFlash: false,
     autoSave: true,
-    ripenessAlerts: true,
+    styleAlerts: true,
+    favoriteCategories: [],
     theme: 'system',
   });
 
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading] = useState(false);
 
   useEffect(() => {
     // Load user preferences
@@ -162,12 +163,12 @@ export default function SettingsScreen({ navigation }: Props) {
           onPress: () => updatePreference('autoSave', !preferences.autoSave),
         },
         {
-          id: 'ripenessAlerts',
-          title: 'Ripeness Alerts',
-          subtitle: 'Get notified when bananas reach optimal ripeness',
+          id: 'styleAlerts',
+          title: 'Style alerts',
+          subtitle: 'Get notified about saved looks and wardrobe updates',
           type: 'toggle',
-          value: preferences.ripenessAlerts,
-          onPress: () => updatePreference('ripenessAlerts', !preferences.ripenessAlerts),
+          value: preferences.styleAlerts,
+          onPress: () => updatePreference('styleAlerts', !preferences.styleAlerts),
         },
       ],
     },
@@ -317,89 +318,89 @@ export default function SettingsScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.neutral[100],
-  },
-  scrollView: {
-    flex: 1,
-  },
   appInfo: {
     alignItems: 'center',
-    paddingVertical: SPACING.xl,
     backgroundColor: COLORS.neutral[50],
-    borderBottomWidth: 1,
     borderBottomColor: COLORS.neutral[200],
+    borderBottomWidth: 1,
+    paddingVertical: SPACING.xl,
   },
   appName: {
+    color: COLORS.neutral[900],
     fontSize: TYPOGRAPHY.fontSizes['2xl'],
     fontWeight: TYPOGRAPHY.fontWeights.bold,
-    color: COLORS.neutral[900],
     marginBottom: SPACING.xs,
   },
   appVersion: {
-    fontSize: TYPOGRAPHY.fontSizes.sm,
     color: COLORS.neutral[600],
-  },
-  section: {
-    marginTop: SPACING.lg,
-  },
-  sectionTitle: {
     fontSize: TYPOGRAPHY.fontSizes.sm,
-    fontWeight: TYPOGRAPHY.fontWeights.semibold,
-    color: COLORS.neutral[500],
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    paddingHorizontal: SPACING.md,
-    paddingBottom: SPACING.sm,
   },
-  sectionContent: {
-    backgroundColor: COLORS.neutral[50],
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: COLORS.neutral[200],
+  chevron: {
+    color: COLORS.neutral[400],
+    fontSize: 20,
+    fontWeight: TYPOGRAPHY.fontWeights.light,
   },
-  settingsItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.neutral[200],
-    backgroundColor: COLORS.neutral[50],
-  },
-  toggleItem: {
-    justifyContent: 'space-between',
-  },
-  itemContent: {
+  container: {
+    backgroundColor: COLORS.neutral[100],
     flex: 1,
-  },
-  itemTitle: {
-    fontSize: TYPOGRAPHY.fontSizes.base,
-    fontWeight: TYPOGRAPHY.fontWeights.medium,
-    color: COLORS.neutral[900],
-    marginBottom: 2,
-  },
-  itemSubtitle: {
-    fontSize: TYPOGRAPHY.fontSizes.sm,
-    color: COLORS.neutral[600],
-    lineHeight: TYPOGRAPHY.lineHeights.snug * TYPOGRAPHY.fontSizes.sm,
   },
   destructiveText: {
     color: COLORS.error,
-  },
-  chevron: {
-    fontSize: 20,
-    color: COLORS.neutral[400],
-    fontWeight: TYPOGRAPHY.fontWeights.light,
   },
   footer: {
     alignItems: 'center',
     paddingVertical: SPACING.xl,
   },
   footerText: {
-    fontSize: TYPOGRAPHY.fontSizes.sm,
     color: COLORS.neutral[500],
+    fontSize: TYPOGRAPHY.fontSizes.sm,
     textAlign: 'center',
+  },
+  itemContent: {
+    flex: 1,
+  },
+  itemSubtitle: {
+    color: COLORS.neutral[600],
+    fontSize: TYPOGRAPHY.fontSizes.sm,
+    lineHeight: TYPOGRAPHY.lineHeights.snug * TYPOGRAPHY.fontSizes.sm,
+  },
+  itemTitle: {
+    color: COLORS.neutral[900],
+    fontSize: TYPOGRAPHY.fontSizes.base,
+    fontWeight: TYPOGRAPHY.fontWeights.medium,
+    marginBottom: 2,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  section: {
+    marginTop: SPACING.lg,
+  },
+  sectionContent: {
+    backgroundColor: COLORS.neutral[50],
+    borderBottomWidth: 1,
+    borderColor: COLORS.neutral[200],
+    borderTopWidth: 1,
+  },
+  sectionTitle: {
+    color: COLORS.neutral[500],
+    fontSize: TYPOGRAPHY.fontSizes.sm,
+    fontWeight: TYPOGRAPHY.fontWeights.semibold,
+    letterSpacing: 0.5,
+    paddingBottom: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    textTransform: 'uppercase',
+  },
+  settingsItem: {
+    alignItems: 'center',
+    backgroundColor: COLORS.neutral[50],
+    borderBottomColor: COLORS.neutral[200],
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.md,
+  },
+  toggleItem: {
+    justifyContent: 'space-between',
   },
 });

@@ -202,7 +202,7 @@ const DefaultScreenErrorFallback: React.FC<ScreenErrorFallbackProps> = ({
           <Ionicons 
             name={getErrorIcon() as any} 
             size={isTablet ? 64 : 48} 
-            color={COLORS.error[500]} 
+            color={COLORS.error} 
           />
         </View>
         
@@ -323,92 +323,92 @@ export function withScreenErrorBoundary<T extends {}>(
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.neutral[50],
-  },
-  tabletContainer: {
-    paddingHorizontal: 40,
-  },
-  content: {
-    flex: 1,
-    justifyContent: 'center',
+  button: {
     alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 32,
-  },
-  tabletContent: {
-    paddingHorizontal: 48,
-  },
-  iconContainer: {
-    marginBottom: 20,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: COLORS.neutral[900],
-    textAlign: 'center',
-    marginBottom: 12,
-  },
-  tabletTitle: {
-    fontSize: 24,
-    marginBottom: 16,
-  },
-  message: {
-    fontSize: 15,
-    color: COLORS.neutral[600],
-    textAlign: 'center',
-    lineHeight: 22,
-    marginBottom: 24,
-    maxWidth: 300,
-  },
-  tabletMessage: {
-    fontSize: 16,
-    maxWidth: 400,
+    borderRadius: 10,
+    flexDirection: 'row',
+    gap: 6,
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
   },
   buttonContainer: {
     flexDirection: 'column',
     gap: 10,
-    width: '100%',
     maxWidth: 240,
-  },
-  button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderRadius: 10,
-    gap: 6,
-  },
-  retryButton: {
-    backgroundColor: COLORS.primary[500],
-  },
-  secondaryButton: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: COLORS.primary[500],
+    width: '100%',
   },
   buttonText: {
     color: '#fff',
     fontSize: 15,
     fontWeight: '600',
   },
-  secondaryButtonText: {
-    color: COLORS.primary[500],
+  container: {
+    backgroundColor: COLORS.neutral[50],
+    flex: 1,
+  },
+  content: {
+    alignItems: 'center',
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 32,
   },
   debugContainer: {
-    marginTop: 24,
-    padding: 12,
     backgroundColor: COLORS.neutral[100],
     borderRadius: 6,
+    marginTop: 24,
+    padding: 12,
     width: '100%',
   },
   debugText: {
-    fontSize: 11,
     color: COLORS.neutral[600],
     fontFamily: 'monospace',
+    fontSize: 11,
     marginBottom: 4,
+  },
+  iconContainer: {
+    marginBottom: 20,
+  },
+  message: {
+    color: COLORS.neutral[600],
+    fontSize: 15,
+    lineHeight: 22,
+    marginBottom: 24,
+    maxWidth: 300,
+    textAlign: 'center',
+  },
+  retryButton: {
+    backgroundColor: COLORS.primary[500],
+  },
+  secondaryButton: {
+    backgroundColor: 'transparent',
+    borderColor: COLORS.primary[500],
+    borderWidth: 1,
+  },
+  secondaryButtonText: {
+    color: COLORS.primary[500],
+  },
+  tabletContainer: {
+    paddingHorizontal: 40,
+  },
+  tabletContent: {
+    paddingHorizontal: 48,
+  },
+  tabletMessage: {
+    fontSize: 16,
+    maxWidth: 400,
+  },
+  tabletTitle: {
+    fontSize: 24,
+    marginBottom: 16,
+  },
+  title: {
+    color: COLORS.neutral[900],
+    fontSize: 20,
+    fontWeight: '600',
+    marginBottom: 12,
+    textAlign: 'center',
   },
 });
 

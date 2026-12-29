@@ -1,139 +1,138 @@
-# AI Fashion Try-On App
+# StyleTryOn
 
-## Product Vision
-A revolutionary mobile-first AI fashion try-on platform that transforms how users shop for clothes online. Upload photos of yourself and clothing items to instantly see AI-generated visualizations of how outfits will look on you. Experience the future of fashion with advanced AI technology, personalized styling, and a seamless try-before-you-buy experience.
+StyleTryOn is a virtual try-on prototype. The mobile app captures a photo of a person and a clothing item. The API is meant to return an AI image of that outfit on the person, then save the look to a wardrobe.
 
-## Core Features
+This repository is a monorepo with two Node packages and a Supabase schema. There is no root `package.json`. Install and run `backend/` and `mobile/` separately.
 
-### Virtual Try-On Experience
-- **AI-Powered Visualization**: See how clothes look on you before buying using advanced Gemini AI
-- **Instant Results**: Get photorealistic try-on renders in under 60 seconds
-- **Multiple Angles**: Upload up to 10 photos of yourself for comprehensive try-on views
-- **Accurate Fit**: Height-based scaling ensures realistic garment proportions
+The December 2026 health report is in [docs/AUDIT-2026-12.md](./docs/AUDIT-2026-12.md). Read that before treating any screen as production-ready. Several flows still stub network, payment, and render work.
 
-### Wardrobe Management
-- **Digital Closet**: Build your virtual wardrobe with unlimited clothing items
-- **Mix & Match**: Combine different pieces to create complete outfits
-- **Style Categories**: Organize by occasion, season, or personal preference
-- **Outfit History**: Save and revisit your favorite combinations
+## Repository layout
 
-### Premium Features
-- **Unlimited Renders**: Create as many try-on combinations as you want
-- **Advanced Styling**: Access AI-powered outfit recommendations
-- **Background Variety**: Choose from multiple background settings
-- **Priority Processing**: Jump to the front of the render queue
-- **Export High-Res**: Download renders in high resolution for sharing
+```
+aifashion/
+├── mobile/                 Expo / React Native app
+│   ├── App.tsx             App entry
+│   ├── app.config.js       Expo config (display name StyleTryOn)
+│   └── src/
+│       ├── navigation/     Root stack
+│       ├── screens/        Shipping screens
+│       ├── components/     Shared UI used by those screens
+│       ├── services/       Supabase client and logging
+│       └── config/         Environment loader
+├── backend/                Express API
+│   ├── index.js            Process entry
+│   └── src/
+│       ├── index.js        Default HTTP + Socket.IO server
+│       ├── routes/         Route modules
+│       ├── middleware/     Auth, validation, rate limits
+│       └── tests/          Jest suites
+├── supabase/migrations/    PostgreSQL schema and RLS
+├── docs/                   Design notes and the December audit
+└── .github/workflows/      CI and manual legacy workflows
+```
 
-## Quick Start
+`App.tsx` is the mobile graph that CI lints and typechecks. Other files under `mobile/src` are experimental or unused by the current navigator.
 
-### Prerequisites
-- Node.js 18+
-- React Native development environment
-- Expo CLI
-- Supabase account
-- DigitalOcean account
-- App Store & Google Play developer accounts
+## Prerequisites
 
-### Installation
+- Node.js 20
+- npm 10
+- A Supabase project if you want auth or data beyond local UI work
+- Redis if you want queues and distributed rate limits
+- Expo Go or a simulator for the mobile app
+
+Copy example env files. Never commit real secrets.
+
+## Backend
+
 ```bash
-# Clone repository
-git clone https://github.com/your-org/nano-banana-app.git
-cd nano-banana-app
-
-# Install dependencies
-npm install
-
-# Setup environment variables
+cd backend
 cp .env.example .env
-# Edit .env with your credentials
-
-# Start development
-npm run start
+# Fill SUPABASE_*, JWT_SECRET, SESSION_SECRET, and Stripe placeholders.
+# JWT_SECRET must satisfy the checks in src/config/environment.js.
+npm ci
+npm run dev
 ```
 
-## Project Structure
+`npm ci` uses `backend/.npmrc` (`legacy-peer-deps=true`) because the current OpenTelemetry packages have a peer conflict.
+
+Useful scripts:
+
+| Script | Purpose |
+| --- | --- |
+| `npm start` | Run `index.js` |
+| `npm run dev` | Run with nodemon |
+| `npm run lint` | ESLint on `src/` |
+| `npm run typecheck` | Syntax-check the JS entry files |
+| `npm run test:ci` | Jest core suite |
+
+Default local URL: `http://localhost:3000`  
+Liveness: `GET /health` and `GET /health/live`
+
+The default server mounts `/v1/looks`, `/v1/base-looks`, `/v1/try-on`, `/v1/wardrobe`, `/v1/renders`, and `/v1/receipt`. Auth and user route modules exist in `src/routes/` and are not mounted by this process.
+
+Backend auth and health code currently query `public.users`. The migrations create `public.profiles`. Do not run production migrations from this README. Schema alignment is a reviewed follow-up.
+
+## Mobile
+
+```bash
+cd mobile
+cp .env.example .env.development
+# Set SUPABASE_URL, SUPABASE_ANON_KEY, and API_BASE_URL.
+npm ci
+npm start
 ```
-nano-banana-app/
-├── mobile/                 # React Native app
-│   ├── src/
-│   │   ├── screens/       # App screens
-│   │   ├── components/    # Reusable components
-│   │   ├── services/      # API & external services
-│   │   ├── hooks/         # Custom React hooks
-│   │   └── utils/         # Helper functions
-├── backend/               # Node.js/Python API
-│   ├── api/              # API endpoints
-│   ├── workers/          # Background job processors
-│   ├── pipeline/         # AI image processing
-│   └── webhooks/         # Payment & subscription webhooks
-├── infrastructure/       # IaC and deployment configs
-│   ├── supabase/        # Database migrations & RLS
-│   ├── digitalocean/    # App Platform configs
-│   └── monitoring/      # Sentry & logging setup
-└── docs/                # Additional documentation
-```
 
-## Architecture Overview
+`app.config.js` loads `.env.development` (or `.env.$NODE_ENV`) and requires the Supabase URL and anon key.
 
-### Tech Stack
-- **Mobile**: React Native + Expo
-- **Backend**: Node.js/Python on DigitalOcean
-- **Database**: Supabase (PostgreSQL)
-- **AI**: Google Gemini Vision API
-- **Queue**: Redis
-- **Storage**: Supabase Storage
-- **Payments**: StoreKit (iOS) & Google Play Billing
-- **Monitoring**: Sentry
+Useful scripts:
 
-### Key Components
-1. **Mobile Client**: React Native app with camera integration
-2. **API Gateway**: RESTful API for orchestration
-3. **AI Pipeline**: Image processing and generation
-4. **Storage Layer**: Secure image storage with signed URLs
-5. **Payment System**: Native IAP with server validation
+| Script | Purpose |
+| --- | --- |
+| `npm start` | Expo dev server |
+| `npm run ios` / `npm run android` | Open a simulator |
+| `npm run lint` | ESLint on the shipping graph |
+| `npm run type-check` | `tsc --noEmit` on the shipping graph |
+| `npm test -- --watchAll=false --ci` | Jest core suite |
 
-## Documentation
-- [Implementation Plan](./docs/IMPLEMENTATION_PLAN.md)
-- [Architecture Guide](./docs/ARCHITECTURE.md)
-- [API Documentation](./docs/API.md)
-- [Database Schema](./docs/DATABASE.md)
-- [UI/UX Specifications](./docs/UI_UX_SPECS.md)
-- [Security Guidelines](./docs/SECURITY.md)
-- [Deployment Guide](./docs/DEPLOYMENT.md)
+The paywall does not talk to the App Store or Play Billing yet. It simulates a subscription result. Plan cards do not hardcode store prices.
 
-## Technical Specifications
+## Tests and CI
 
-### Performance Targets
-- **First Render**: < 60 seconds end-to-end
-- **Average Processing**: 30-45 seconds per try-on
-- **P95 Render Time**: < 10 seconds for cached items
-- **Concurrent Users**: Support 1000+ simultaneous renders
-- **API Response**: < 200ms for non-AI endpoints
+Pull requests and pushes to `main` run `.github/workflows/ci.yml`:
 
-### Subscription Tiers
-- **Free Trial**: 1 free render to test the experience
-- **Monthly Plan**: $9.99/month - Unlimited renders
-- **Annual Plan**: $59.99/year - Save 50% (equivalent to $5/month)
-- **Fair Use Policy**: 100 renders per 24 hours for system stability
+1. Backend: `npm ci`, lint, typecheck, `test:ci`
+2. Mobile: `npm ci`, lint, typecheck, Jest
 
-## Screenshots
+Legacy workflows for blue-green deploy, security scan, performance tests, and the old combined pipeline are manual (`workflow_dispatch`) only. They do not deploy or migrate on push.
 
-| Home Screen | Camera Capture | Try-On Result | Wardrobe |
-|------------|---------------|--------------|----------|
-| *Upload your photos and clothing* | *AI-guided photo capture* | *See instant results* | *Manage your digital closet* |
+Stale Jest files that no longer match current modules are ignored. The suites CI runs are listed in `backend/jest.config.js` and `mobile/jest.config.js`.
 
-## Getting Help
+## Environment files
 
-- **Documentation**: See `/docs` folder for detailed guides
-- **API Reference**: [API Documentation](./docs/API.md)
-- **User Guide**: [How to Use the App](./docs/USER_GUIDE.md)
-- **Troubleshooting**: [Common Issues](./docs/TROUBLESHOOTING.md)
-- **Support**: support@aifashiontryon.com
+| File | Role |
+| --- | --- |
+| `backend/.env.example` | API secrets and service URLs |
+| `mobile/.env.example` | Expo public config |
 
-## Contributing
+Required backend values include Supabase URL and keys, `JWT_SECRET`, `SESSION_SECRET`, and the Stripe variables enforced by env validation. Redis is optional for a basic local boot; rate limiting and queues need it.
 
-This is a proprietary application. For partnership or licensing inquiries, please contact business@aifashiontryon.com.
+## Known gaps
 
-## License
+These are documented in the audit and are not hidden by the green CI checks:
 
-Proprietary - All rights reserved. This software and associated documentation files are the exclusive property of AI Fashion Try-On Inc.
+- `users` vs `profiles` schema mismatch
+- Auth routes not mounted on the default server
+- Try-on, save, and purchase flows still simulated in the app
+- Remaining npm advisories that need major upgrades
+- Experimental mobile modules that still fail a full-tree typecheck
+
+## Further reading
+
+- [docs/AUDIT-2026-12.md](./docs/AUDIT-2026-12.md) — current health report
+- [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — intended system shape
+- [docs/API.md](./docs/API.md) — API notes
+- [docs/DATABASE.md](./docs/DATABASE.md) — older schema notes; compare with `supabase/migrations/`
+- [docs/TRY_ON_FLOW.md](./docs/TRY_ON_FLOW.md) — intended try-on flow
+
+Older documents still use the Nano-Banana name and some banana-era wording. Prefer the migrations, `backend/src/index.js`, and `mobile/App.tsx` when those docs disagree with the code.

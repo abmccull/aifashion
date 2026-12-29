@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { LogBox, Platform, AccessibilityInfo } from 'react-native';
+import { LogBox, AccessibilityInfo } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
-import * as Font from 'expo-font';
 import Toast from 'react-native-toast-message';
 
 import RootNavigator from './src/navigation/RootNavigator';
@@ -30,9 +29,7 @@ setupGlobalErrorHandlers();
 
 export default function App() {
   const [appIsReady, setAppIsReady] = useState(false);
-  const [initialSession, setInitialSession] = useState(null);
   const [screenReaderEnabled, setScreenReaderEnabled] = useState(false);
-  const [reduceMotionEnabled, setReduceMotionEnabled] = useState(false);
 
   useEffect(() => {
     async function prepare() {
@@ -62,7 +59,7 @@ export default function App() {
         
         // Announce app ready state to screen readers
         if (screenReaderEnabled) {
-          AccessibilityHelper.announce('Nano-Banana App is ready. Fashion try-on experience loaded.', { priority: 'high' });
+          AccessibilityHelper.announce('StyleTryOn is ready. Fashion try-on experience loaded.', { priority: 'high' });
         }
       }
     }
@@ -91,7 +88,6 @@ export default function App() {
       ]);
       
       setScreenReaderEnabled(isScreenReaderEnabled);
-      setReduceMotionEnabled(isReduceMotionEnabled);
       
       // Listen for accessibility changes
       const screenReaderListener = AccessibilityInfo.addEventListener(
@@ -99,19 +95,13 @@ export default function App() {
         setScreenReaderEnabled
       );
       
-      const reduceMotionListener = AccessibilityInfo.addEventListener(
-        'reduceMotionChanged', 
-        setReduceMotionEnabled
-      );
-      
       console.log('Accessibility initialized:', {
         screenReader: isScreenReaderEnabled,
         reduceMotion: isReduceMotionEnabled
       });
-      
+
       return () => {
         screenReaderListener?.remove();
-        reduceMotionListener?.remove();
       };
     } catch (error) {
       console.warn('Accessibility initialization error:', error);
@@ -121,13 +111,14 @@ export default function App() {
   const checkAuthSession = async () => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      setInitialSession(session);
-      
+      if (session?.user?.id) {
+        ErrorLogger.setUserId(session.user.id);
+      }
+
       // Listen for auth changes
       supabase.auth.onAuthStateChange((event, session) => {
         console.log('Auth state changed:', event, session);
-        setInitialSession(session);
-        
+
         // Set user ID for error logging
         if (session?.user?.id) {
           ErrorLogger.setUserId(session.user.id);

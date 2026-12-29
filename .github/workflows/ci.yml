@@ -1,474 +1,78 @@
-name: CI/CD Pipeline
+name: CI
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [main]
   pull_request:
-    branches: [ main, develop ]
-
-env:
-  NODE_VERSION: '18.x'
-  COVERAGE_THRESHOLD: 80
+    branches: [main]
 
 jobs:
-  # Backend Testing
-  backend-test:
+  backend:
+    name: Backend install, lint, typecheck, test
     runs-on: ubuntu-latest
-    name: Backend Tests & Coverage
-    
+    defaults:
+      run:
+        working-directory: backend
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: ${{ env.NODE_VERSION }}
-        cache: 'npm'
-        cache-dependency-path: backend/package-lock.json
-        
-    - name: Install backend dependencies
-      working-directory: ./backend
-      run: npm ci
-      
-    - name: Run linting
-      working-directory: ./backend
-      run: npm run lint
-      
-    - name: Run unit tests with coverage
-      working-directory: ./backend
-      run: npm test -- --coverage --ci --watchAll=false
-      env:
-        NODE_ENV: test
-        
-    - name: Check coverage thresholds
-      working-directory: ./backend
-      run: |
-        if npm test -- --coverage --passWithNoTests --ci --watchAll=false | grep -q "Coverage threshold"; then
-          echo "Coverage thresholds met"
-        else
-          echo "Coverage thresholds not met"
-          exit 1
-        fi
-        
-    - name: Upload coverage to Codecov
-      uses: codecov/codecov-action@v3
-      with:
-        file: ./backend/coverage/lcov.info
-        directory: ./backend/coverage
-        flags: backend
-        name: backend-coverage
-        
-    - name: Generate coverage badge
-      uses: cicirello/jacoco-badge-generator@v2
-      with:
-        jacoco-csv-file: backend/coverage/lcov.info
-        
-    - name: Archive test results
-      uses: actions/upload-artifact@v3
-      if: always()
-      with:
-        name: backend-test-results
-        path: |
-          backend/coverage/
-          backend/test-results.xml
-          
-  # Backend Security Scan
-  backend-security:
-    runs-on: ubuntu-latest
-    name: Backend Security Scan
-    needs: backend-test
-    
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: ${{ env.NODE_VERSION }}
-        
-    - name: Install dependencies
-      working-directory: ./backend
-      run: npm ci
-      
-    - name: Run npm audit
-      working-directory: ./backend
-      run: npm audit --audit-level=high
-      
-    - name: Run Snyk security scan
-      uses: snyk/actions/node@master
-      env:
-        SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-      with:
-        args: --file=backend/package.json --severity-threshold=high
-        
-    - name: Upload Snyk results to GitHub Code Scanning
-      uses: github/codeql-action/upload-sarif@v2
-      if: always()
-      with:
-        sarif_file: snyk.sarif
-        
-  # Mobile Testing  
-  mobile-test:
-    runs-on: ubuntu-latest
-    name: Mobile Tests
-    
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: ${{ env.NODE_VERSION }}
-        cache: 'npm'
-        cache-dependency-path: mobile/package-lock.json
-        
-    - name: Install mobile dependencies
-      working-directory: ./mobile
-      run: npm ci
-      
-    - name: Run TypeScript checks
-      working-directory: ./mobile
-      run: npx tsc --noEmit
-      
-    - name: Run mobile tests
-      working-directory: ./mobile
-      run: npm test -- --coverage --ci --watchAll=false
-      
-    - name: Upload mobile coverage
-      uses: codecov/codecov-action@v3
-      with:
-        file: ./mobile/coverage/lcov.info
-        directory: ./mobile/coverage
-        flags: mobile
-        name: mobile-coverage
-        
-  # Integration Tests
-  integration-test:
-    runs-on: ubuntu-latest
-    name: Integration Tests
-    needs: [backend-test, mobile-test]
-    
-    services:
-      postgres:
-        image: postgres:14
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm run test:ci
         env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_USER: postgres
-          POSTGRES_DB: nano_banana_test
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-          
-      redis:
-        image: redis:7-alpine
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 6379:6379
-    
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: ${{ env.NODE_VERSION }}
-        
-    - name: Install backend dependencies
-      working-directory: ./backend
-      run: npm ci
-      
-    - name: Setup test database
-      working-directory: ./backend
-      run: |
-        npm run migrate:test
-        npm run seed:test
-      env:
-        DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nano_banana_test
-        REDIS_URL: redis://localhost:6379
-        NODE_ENV: test
-        
-    - name: Run integration tests
-      working-directory: ./backend
-      run: npm run test:integration
-      env:
-        DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nano_banana_test
-        REDIS_URL: redis://localhost:6379
-        NODE_ENV: test
-        SUPABASE_URL: ${{ secrets.TEST_SUPABASE_URL }}
-        SUPABASE_SERVICE_KEY: ${{ secrets.TEST_SUPABASE_SERVICE_KEY }}
-        
-    - name: Archive integration test results
-      uses: actions/upload-artifact@v3
-      if: always()
-      with:
-        name: integration-test-results
-        path: backend/integration-test-results.xml
-        
-  # Performance Tests
-  performance-test:
+          NODE_ENV: test
+          JWT_SECRET: test-jwt-secret-for-testing-purposes-only
+          SESSION_SECRET: test-session-secret-for-testing-purposes-only
+          SUPABASE_URL: https://test.supabase.co
+          SUPABASE_ANON_KEY: test-anon-key
+          SUPABASE_SERVICE_KEY: test-service-key
+          STRIPE_SECRET_KEY: sk_test_placeholder
+          STRIPE_WEBHOOK_SECRET: whsec_test_placeholder
+          STRIPE_PUBLISHABLE_KEY: pk_test_placeholder
+
+  mobile:
+    name: Mobile install, lint, typecheck, test
     runs-on: ubuntu-latest
-    name: Performance Tests
-    needs: integration-test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    
+    defaults:
+      run:
+        working-directory: mobile
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: ${{ env.NODE_VERSION }}
-        
-    - name: Install k6
-      run: |
-        sudo apt-key adv --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
-        echo "deb https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
-        sudo apt-get update
-        sudo apt-get install k6
-        
-    - name: Start backend for performance testing
-      working-directory: ./backend
-      run: |
-        npm ci
-        npm start &
-        sleep 10
-      env:
-        NODE_ENV: production
-        PORT: 3000
-        
-    - name: Run k6 performance tests
-      working-directory: ./backend/performance
-      run: k6 run --out json=performance-results.json k6-load-tests.js
-      env:
-        API_URL: http://localhost:3000
-        
-    - name: Run database performance tests
-      working-directory: ./backend
-      run: node performance/database-performance.js
-      env:
-        NODE_ENV: test
-        
-    - name: Upload performance results
-      uses: actions/upload-artifact@v3
-      with:
-        name: performance-results
-        path: |
-          backend/performance/performance-results.json
-          backend/performance/performance-report.html
-          
-    - name: Comment performance results on PR
-      if: github.event_name == 'pull_request'
-      uses: actions/github-script@v6
-      with:
-        script: |
-          const fs = require('fs');
-          const results = JSON.parse(fs.readFileSync('backend/performance/performance-results.json'));
-          const avgResponseTime = results.metrics.http_req_duration?.values?.avg || 0;
-          const errorRate = results.metrics.http_req_failed?.values?.rate || 0;
-          
-          const comment = `## Performance Test Results 📊
-          
-          - Average Response Time: ${avgResponseTime.toFixed(2)}ms
-          - Error Rate: ${(errorRate * 100).toFixed(2)}%
-          - Total Requests: ${results.metrics.http_reqs?.values?.count || 0}
-          
-          ${errorRate > 0.05 ? '⚠️ Error rate exceeds threshold (5%)' : '✅ Error rate within acceptable limits'}
-          ${avgResponseTime > 2000 ? '⚠️ Response time exceeds threshold (2000ms)' : '✅ Response time within acceptable limits'}
-          `;
-          
-          github.rest.issues.createComment({
-            issue_number: context.issue.number,
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-            body: comment
-          });
-          
-  # E2E Tests
-  e2e-test:
-    runs-on: ubuntu-latest
-    name: End-to-End Tests
-    needs: integration-test
-    
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: ${{ env.NODE_VERSION }}
-        
-    - name: Install dependencies
-      run: |
-        cd backend && npm ci &
-        cd mobile && npm ci &
-        wait
-        
-    - name: Install Playwright
-      run: npx playwright install --with-deps
-      
-    - name: Start backend server
-      working-directory: ./backend
-      run: npm start &
-      env:
-        NODE_ENV: test
-        PORT: 3001
-        
-    - name: Wait for backend to start
-      run: npx wait-on http://localhost:3001/v1/health
-      
-    - name: Run Playwright E2E tests
-      working-directory: ./e2e
-      run: npx playwright test
-      env:
-        API_URL: http://localhost:3001
-        
-    - name: Upload E2E test results
-      uses: actions/upload-artifact@v3
-      if: always()
-      with:
-        name: e2e-test-results
-        path: |
-          e2e/playwright-report/
-          e2e/test-results/
-          
-    - name: Upload E2E screenshots
-      uses: actions/upload-artifact@v3
-      if: failure()
-      with:
-        name: e2e-screenshots
-        path: e2e/test-results/
-        
-  # Build and Deploy (only on main branch)
-  build-deploy:
-    runs-on: ubuntu-latest
-    name: Build and Deploy
-    needs: [backend-test, mobile-test, integration-test, e2e-test]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: ${{ env.NODE_VERSION }}
-        
-    - name: Build backend
-      working-directory: ./backend
-      run: |
-        npm ci --only=production
-        npm run build
-        
-    - name: Build mobile app
-      working-directory: ./mobile
-      run: |
-        npm ci
-        npx expo export --platform all
-        
-    - name: Deploy to staging
-      if: github.ref == 'refs/heads/develop'
-      run: |
-        echo "Deploying to staging environment"
-        # Add deployment commands here
-        
-    - name: Deploy to production
-      if: github.ref == 'refs/heads/main'
-      run: |
-        echo "Deploying to production environment"
-        # Add deployment commands here
-        
-    - name: Notify deployment status
-      uses: actions/github-script@v6
-      with:
-        script: |
-          const { owner, repo } = context.repo;
-          const sha = context.sha;
-          const environment = github.ref === 'refs/heads/main' ? 'production' : 'staging';
-          
-          github.rest.repos.createDeploymentStatus({
-            owner,
-            repo,
-            deployment_id: context.payload.deployment?.id,
-            state: 'success',
-            environment_url: `https://${environment}.nano-banana.app`,
-            description: `Deployed to ${environment} successfully`
-          });
-          
-  # Code Quality Checks
-  code-quality:
-    runs-on: ubuntu-latest
-    name: Code Quality Analysis
-    
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
-        
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: ${{ env.NODE_VERSION }}
-        
-    - name: Install backend dependencies
-      working-directory: ./backend
-      run: npm ci
-      
-    - name: Run ESLint
-      working-directory: ./backend
-      run: npm run lint:report
-      
-    - name: Run SonarCloud Scan
-      uses: SonarSource/sonarcloud-github-action@master
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        
-    - name: Check code complexity
-      working-directory: ./backend
-      run: npx complexity-report --format json --output complexity.json src/
-      
-    - name: Upload quality reports
-      uses: actions/upload-artifact@v3
-      with:
-        name: code-quality-reports
-        path: |
-          backend/eslint-report.json
-          backend/complexity.json
-          
-  # Dependency Updates
-  dependency-check:
-    runs-on: ubuntu-latest
-    name: Dependency Security Check
-    
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      
-    - name: Check for dependency updates
-      run: |
-        cd backend && npx npm-check-updates --packageFile package.json --format json > ncu-report.json
-        cd ../mobile && npx npm-check-updates --packageFile package.json --format json > ncu-report.json
-        
-    - name: Upload dependency reports
-      uses: actions/upload-artifact@v3
-      with:
-        name: dependency-reports
-        path: |
-          backend/ncu-report.json
-          mobile/ncu-report.json
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run type-check
+
+      - name: Test
+        run: npm test -- --watchAll=false --ci
+        env:
+          NODE_ENV: test

@@ -3,8 +3,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
-import { format } from 'date-fns';
-
 export interface ErrorContext {
   errorInfo?: ErrorInfo;
   context?: string;
@@ -32,7 +30,7 @@ export interface ErrorLogEntry {
   severity: 'low' | 'medium' | 'high' | 'critical';
 }
 
-interface DeviceInfo {
+export interface DeviceInfo {
   platform: string;
   osVersion: string;
   deviceModel?: string;
@@ -41,7 +39,7 @@ interface DeviceInfo {
   memoryWarning?: boolean;
 }
 
-interface AppInfo {
+export interface AppInfo {
   version: string;
   buildVersion: string;
   environment: 'development' | 'production';
@@ -180,11 +178,11 @@ class ErrorLoggerService {
 
   private getAppInfo(): AppInfo {
     return {
-      version: Constants.manifest?.version || '1.0.0',
-      buildVersion: Constants.manifest?.android?.versionCode?.toString() || 
-                   Constants.manifest?.ios?.buildNumber || '1',
+      version: Constants.expoConfig?.version || '1.0.0',
+      buildVersion: Constants.expoConfig?.android?.versionCode?.toString() ||
+                   Constants.expoConfig?.ios?.buildNumber || '1',
       environment: __DEV__ ? 'development' : 'production',
-      expoVersion: Constants.expoVersion,
+      expoVersion: Constants.expoVersion ?? undefined,
     };
   }
 
@@ -365,6 +363,3 @@ class ErrorLoggerService {
 
 // Export singleton instance
 export const ErrorLogger = new ErrorLoggerService();
-
-// Export types for use in other components
-export type { ErrorLogEntry, ErrorContext, DeviceInfo, AppInfo };

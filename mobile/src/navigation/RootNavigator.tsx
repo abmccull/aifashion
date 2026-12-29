@@ -58,7 +58,6 @@ export default function RootNavigator() {
           component={SafeHomeScreen}
           options={{
             title: 'TryOn AI',
-            headerLargeTitle: true,
           }}
         />
         <Stack.Screen

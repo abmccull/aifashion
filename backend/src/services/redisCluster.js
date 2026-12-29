@@ -154,8 +154,7 @@ class RedisClusterService {
       family: 4,
       keyPrefix: 'nano-banana:',
       // Enable pipeline batching
-      enableAutoPipelining: true,
-      maxRetriesPerRequest: 3
+      enableAutoPipelining: true
     });
   }
 

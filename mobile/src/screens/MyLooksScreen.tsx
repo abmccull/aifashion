@@ -24,27 +24,10 @@ const itemWidth = (screenWidth - SPACING.md * 3) / numColumns;
 
 export default function MyLooksScreen({ navigation }: Props) {
   const [userLooks, setUserLooks] = useState<UserLook[]>([]);
-  const [selectedLook, setSelectedLook] = useState<UserLook | null>(null);
-
+  const [, setSelectedLook] = useState<UserLook | null>(null);
   useEffect(() => {
-    // Mock data - in real app, load from storage/API
-    const mockLooks: UserLook[] = [
-      {
-        id: '1',
-        imageUri: 'https://via.placeholder.com/300x400/7B68EE/ffffff?text=Look+1',
-        name: 'My Default Look',
-        isDefault: true,
-        createdAt: new Date(Date.now() - 86400000),
-      },
-      {
-        id: '2',
-        imageUri: 'https://via.placeholder.com/300x400/EC4899/ffffff?text=Look+2',
-        name: 'Casual Friday',
-        isDefault: false,
-        createdAt: new Date(Date.now() - 172800000),
-      },
-    ];
-    setUserLooks(mockLooks);
+    // Saved looks load from storage or the API once that path is connected.
+    setUserLooks([]);
   }, []);
 
   const handleAddPhoto = () => {
@@ -149,6 +132,9 @@ export default function MyLooksScreen({ navigation }: Props) {
       style={styles.lookItem}
       onPress={() => handleLookPress(item)}
       onLongPress={() => handleLookLongPress(item)}
+      accessibilityRole="button"
+      accessibilityLabel={item.name}
+      accessibilityHint="Opens this look. Long press for more actions."
     >
       <Image source={{ uri: item.imageUri }} style={styles.lookImage} />
       <View style={styles.lookOverlay}>
@@ -171,7 +157,12 @@ export default function MyLooksScreen({ navigation }: Props) {
       <Text style={styles.emptySubtitle}>
         Add up to {APP_CONFIG.maxUserPhotos} photos to get started with virtual try-on
       </Text>
-      <TouchableOpacity style={styles.emptyButton} onPress={handleAddPhoto}>
+      <TouchableOpacity
+        style={styles.emptyButton}
+        onPress={handleAddPhoto}
+        accessibilityRole="button"
+        accessibilityLabel="Add your first photo"
+      >
         <Text style={styles.emptyButtonText}>Add Your First Photo</Text>
       </TouchableOpacity>
     </View>
@@ -214,123 +205,123 @@ export default function MyLooksScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.neutral[50],
-  },
-  header: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.neutral[200],
-  },
-  title: {
-    fontSize: TYPOGRAPHY.fontSizes['2xl'],
-    fontWeight: TYPOGRAPHY.fontWeights.bold,
-    color: COLORS.neutral[900],
-    marginBottom: SPACING.xs,
-  },
-  subtitle: {
-    fontSize: TYPOGRAPHY.fontSizes.base,
-    color: COLORS.neutral[600],
-  },
-  listContainer: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.lg,
-  },
-  row: {
-    justifyContent: 'space-between',
-  },
-  lookItem: {
-    width: itemWidth,
-    height: itemWidth * 1.3,
-    marginBottom: SPACING.md,
-    borderRadius: RADIUS.lg,
-    overflow: 'hidden',
-    backgroundColor: COLORS.neutral[200],
-    position: 'relative',
-  },
-  lookImage: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
-  },
-  lookOverlay: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: SPACING.xs,
-  },
-  lookName: {
-    color: '#fff',
-    fontSize: TYPOGRAPHY.fontSizes.sm,
-    fontWeight: TYPOGRAPHY.fontWeights.semibold,
-  },
-  defaultBadge: {
-    position: 'absolute',
-    top: -SPACING.sm,
-    right: SPACING.sm,
+  addButton: {
+    alignItems: 'center',
     backgroundColor: COLORS.primary[500],
-    paddingHorizontal: SPACING.xs,
-    paddingVertical: 2,
-    borderRadius: RADIUS.sm,
-  },
-  defaultText: {
-    color: '#fff',
-    fontSize: TYPOGRAPHY.fontSizes.xs,
-    fontWeight: TYPOGRAPHY.fontWeights.semibold,
+    borderRadius: RADIUS.lg,
+    paddingVertical: SPACING.md,
   },
   addButtonContainer: {
-    paddingHorizontal: SPACING.md,
     paddingBottom: SPACING.lg,
-  },
-  addButton: {
-    backgroundColor: COLORS.primary[500],
-    paddingVertical: SPACING.md,
-    borderRadius: RADIUS.lg,
-    alignItems: 'center',
+    paddingHorizontal: SPACING.md,
   },
   addButtonText: {
     color: '#fff',
     fontSize: TYPOGRAPHY.fontSizes.base,
     fontWeight: TYPOGRAPHY.fontWeights.semibold,
   },
+  container: {
+    backgroundColor: COLORS.neutral[50],
+    flex: 1,
+  },
+  defaultBadge: {
+    backgroundColor: COLORS.primary[500],
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.xs,
+    paddingVertical: 2,
+    position: 'absolute',
+    right: SPACING.sm,
+    top: -SPACING.sm,
+  },
+  defaultText: {
+    color: '#fff',
+    fontSize: TYPOGRAPHY.fontSizes.xs,
+    fontWeight: TYPOGRAPHY.fontWeights.semibold,
+  },
+  emptyButton: {
+    backgroundColor: COLORS.primary[500],
+    borderRadius: RADIUS.lg,
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: SPACING.md,
+  },
+  emptyButtonText: {
+    color: '#fff',
+    fontSize: TYPOGRAPHY.fontSizes.base,
+    fontWeight: TYPOGRAPHY.fontWeights.semibold,
+  },
   emptyContainer: {
+    alignItems: 'center',
     flex: 1,
     justifyContent: 'center',
-    alignItems: 'center',
     paddingHorizontal: SPACING.xl,
   },
   emptyEmoji: {
     fontSize: 80,
     marginBottom: SPACING.lg,
   },
+  emptySubtitle: {
+    color: COLORS.neutral[600],
+    fontSize: TYPOGRAPHY.fontSizes.base,
+    lineHeight: TYPOGRAPHY.lineHeights.relaxed * TYPOGRAPHY.fontSizes.base,
+    marginBottom: SPACING.xl,
+    textAlign: 'center',
+  },
   emptyTitle: {
+    color: COLORS.neutral[900],
     fontSize: TYPOGRAPHY.fontSizes.xl,
     fontWeight: TYPOGRAPHY.fontWeights.semibold,
-    color: COLORS.neutral[900],
     marginBottom: SPACING.sm,
     textAlign: 'center',
   },
-  emptySubtitle: {
-    fontSize: TYPOGRAPHY.fontSizes.base,
-    color: COLORS.neutral[600],
-    textAlign: 'center',
-    lineHeight: TYPOGRAPHY.lineHeights.relaxed * TYPOGRAPHY.fontSizes.base,
-    marginBottom: SPACING.xl,
+  header: {
+    borderBottomColor: COLORS.neutral[200],
+    borderBottomWidth: 1,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.lg,
   },
-  emptyButton: {
-    backgroundColor: COLORS.primary[500],
-    paddingHorizontal: SPACING.xl,
-    paddingVertical: SPACING.md,
+  listContainer: {
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.lg,
+  },
+  lookImage: {
+    height: '100%',
+    resizeMode: 'cover',
+    width: '100%',
+  },
+  lookItem: {
+    backgroundColor: COLORS.neutral[200],
     borderRadius: RADIUS.lg,
+    height: itemWidth * 1.3,
+    marginBottom: SPACING.md,
+    overflow: 'hidden',
+    position: 'relative',
+    width: itemWidth,
   },
-  emptyButtonText: {
+  lookName: {
     color: '#fff',
-    fontSize: TYPOGRAPHY.fontSizes.base,
+    fontSize: TYPOGRAPHY.fontSizes.sm,
     fontWeight: TYPOGRAPHY.fontWeights.semibold,
+  },
+  lookOverlay: {
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    bottom: 0,
+    left: 0,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+    position: 'absolute',
+    right: 0,
+  },
+  row: {
+    justifyContent: 'space-between',
+  },
+  subtitle: {
+    color: COLORS.neutral[600],
+    fontSize: TYPOGRAPHY.fontSizes.base,
+  },
+  title: {
+    color: COLORS.neutral[900],
+    fontSize: TYPOGRAPHY.fontSizes['2xl'],
+    fontWeight: TYPOGRAPHY.fontWeights.bold,
+    marginBottom: SPACING.xs,
   },
 });

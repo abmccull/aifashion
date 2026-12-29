@@ -120,42 +120,15 @@ export default function AccessibleHomeScreen({ navigation }: Props) {
     }
 
     try {
-      // Simulate loading recent looks
-      setTimeout(() => {
-        const mockLooks = [
-          {
-            id: '1',
-            image: { uri: 'https://via.placeholder.com/300x400' },
-            category: 'Dress',
-            brand: 'Zara',
-            color: 'Blue',
-            favorite: true,
-            tags: ['Casual', 'Summer'],
-            createdAt: new Date(),
-          },
-          {
-            id: '2',
-            image: { uri: 'https://via.placeholder.com/300x400' },
-            category: 'Top',
-            brand: 'H&M',
-            color: 'White',
-            favorite: false,
-            tags: ['Work', 'Basic'],
-            createdAt: new Date(),
-          },
-        ];
-        
-        setRecentLooks(mockLooks);
-        setLoading(false);
+      setRecentLooks([]);
+      setLoading(false);
 
-        // Announce content loaded
-        if (accessibilitySettings.screenReaderEnabled) {
-          EnhancedAccessibilityHelper.announce(
-            `${mockLooks.length} recent looks loaded`,
-            { priority: 'low', delay: 200 }
-          );
-        }
-      }, 1000);
+      if (accessibilitySettings.screenReaderEnabled) {
+        EnhancedAccessibilityHelper.announce(
+          'No recent looks yet',
+          { priority: 'low', delay: 200 }
+        );
+      }
     } catch (error) {
       console.error('Error loading user data:', error);
       setLoading(false);
@@ -564,44 +537,6 @@ export default function AccessibleHomeScreen({ navigation }: Props) {
           )}
         </View>
 
-        {/* Social Proof with proper semantics */}
-        <View 
-          style={styles.socialProofContainer}
-          accessibilityRole="region"
-          accessibilityLabel="App ratings and reviews"
-        >
-          <View style={styles.socialProofCard}>
-            <View style={styles.socialProofRow}>
-              <View 
-                style={styles.ratingContainer}
-                accessibilityRole="text"
-                accessibilityLabel={`${APP_CONFIG.socialProof.rating} star rating`}
-              >
-                {[...Array(5)].map((_, i) => (
-                  <Ionicons 
-                    key={i} 
-                    name="star" 
-                    size={14} 
-                    color={theme.colors.accent.gold}
-                    accessibilityElementsHidden={true}
-                  />
-                ))}
-              </View>
-              <Text 
-                style={styles.socialProofText}
-                accessibilityRole="text"
-              >
-                {APP_CONFIG.socialProof.rating} ({APP_CONFIG.socialProof.reviewCount} reviews)
-              </Text>
-            </View>
-            <Text 
-              style={styles.socialProofSubtext}
-              accessibilityRole="text"
-            >
-              Join {APP_CONFIG.socialProof.userCount} fashion lovers
-            </Text>
-          </View>
-        </View>
       </ScrollView>
 
       {/* Accessible Paywall Modal */}

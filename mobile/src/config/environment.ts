@@ -33,7 +33,7 @@ const defaultConfig: AppConfig = {
     timeout: 30000,
   },
   app: {
-    name: 'Nano-Banana',
+    name: 'StyleTryOn',
     version: '1.0.0',
     environment: 'development',
   },
@@ -95,13 +95,22 @@ function createConfig(): AppConfig {
     },
   };
 
-  // Validate required configuration
+  // Validate required configuration. Tests and local typecheck can run without secrets.
+  const isTestEnv = process.env.NODE_ENV === 'test' || process.env.JEST_WORKER_ID !== undefined;
   if (!config.supabase.url) {
-    throw new Error('SUPABASE_URL is required but not provided in configuration');
+    if (isTestEnv) {
+      config.supabase.url = 'https://test.supabase.co';
+    } else {
+      throw new Error('SUPABASE_URL is required but not provided in configuration');
+    }
   }
 
   if (!config.supabase.anonKey) {
-    throw new Error('SUPABASE_ANON_KEY is required but not provided in configuration');
+    if (isTestEnv) {
+      config.supabase.anonKey = 'test-anon-key';
+    } else {
+      throw new Error('SUPABASE_ANON_KEY is required but not provided in configuration');
+    }
   }
 
   // Validate URL format

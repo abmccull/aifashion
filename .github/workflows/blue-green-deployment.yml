@@ -4,15 +4,6 @@
 name: Blue-Green Deployment
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'backend/**'
-      - 'infrastructure/kubernetes/**'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'backend/**'
   workflow_dispatch:
     inputs:
       environment:

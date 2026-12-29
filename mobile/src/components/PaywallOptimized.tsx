@@ -10,7 +10,6 @@ import {
   Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BlurView } from 'expo-blur';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -21,7 +20,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../theme/theme';
-import { SUBSCRIPTION_PLANS, CONVERSION, APP_CONFIG } from '../constants';
+import { SUBSCRIPTION_PLANS, CONVERSION } from '../constants';
 
 const { width, height } = Dimensions.get('window');
 
@@ -38,7 +37,6 @@ export const PaywallOptimized: React.FC<PaywallOptimizedProps> = ({
   onClose,
   onSubscribe,
   triesRemaining,
-  fromScreen = 'general',
 }) => {
   const [selectedPlan, setSelectedPlan] = useState(SUBSCRIPTION_PLANS.monthly.id);
   const [urgencyIndex, setUrgencyIndex] = useState(0);
@@ -134,20 +132,10 @@ export const PaywallOptimized: React.FC<PaywallOptimizedProps> = ({
         </View>
       )}
       
-      {plan.discount && (
-        <View style={styles.discountBadge}>
-          <Text style={styles.discountText}>{plan.discount}</Text>
-        </View>
-      )}
-
       <View style={styles.planHeader}>
         <Text style={styles.planName}>{plan.name}</Text>
         <View style={styles.priceContainer}>
-          {plan.originalPrice && (
-            <Text style={styles.originalPrice}>${plan.originalPrice}</Text>
-          )}
-          <Text style={styles.price}>${plan.price}</Text>
-          <Text style={styles.period}>/{plan.period}</Text>
+          <Text style={styles.period}>Price shown at checkout</Text>
         </View>
       </View>
 
@@ -175,7 +163,7 @@ export const PaywallOptimized: React.FC<PaywallOptimizedProps> = ({
       animationType="none"
       statusBarTranslucent
     >
-      <BlurView intensity={80} tint="dark" style={styles.overlay}>
+      <View style={[styles.overlay, { backgroundColor: 'rgba(0, 0, 0, 0.55)' }]}>
         <Animated.View style={[styles.container, containerStyle]}>
           {/* Header */}
           <View style={styles.header}>
@@ -208,28 +196,6 @@ export const PaywallOptimized: React.FC<PaywallOptimizedProps> = ({
               </Text>
             </View>
 
-            {/* Social Proof */}
-            <View style={styles.socialProof}>
-              <View style={styles.socialProofRow}>
-                <View style={styles.ratingContainer}>
-                  {[...Array(5)].map((_, i) => (
-                    <Ionicons 
-                      key={i} 
-                      name="star" 
-                      size={14} 
-                      color={theme.colors.accent.gold} 
-                    />
-                  ))}
-                  <Text style={styles.ratingText}>
-                    {APP_CONFIG.socialProof.rating} ({APP_CONFIG.socialProof.reviewCount} reviews)
-                  </Text>
-                </View>
-              </View>
-              <Text style={styles.userCount}>
-                Join {APP_CONFIG.socialProof.userCount} fashion lovers
-              </Text>
-            </View>
-
             {/* Plans */}
             <View style={styles.plansContainer}>
               <PlanCard
@@ -244,12 +210,6 @@ export const PaywallOptimized: React.FC<PaywallOptimizedProps> = ({
               />
             </View>
 
-            {/* Testimonial */}
-            <View style={styles.testimonial}>
-              <Text style={styles.testimonialText}>
-                {CONVERSION.socialProof[0]}
-              </Text>
-            </View>
           </ScrollView>
 
           {/* CTA Button */}
@@ -286,15 +246,14 @@ export const PaywallOptimized: React.FC<PaywallOptimizedProps> = ({
             </Text>
           </View>
         </Animated.View>
-      </BlurView>
+      </View>
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
+  closeButton: {
+    padding: theme.spacing.sm,
   },
   container: {
     backgroundColor: theme.colors.neutral.white,
@@ -303,209 +262,29 @@ const styles = StyleSheet.create({
     maxHeight: height * 0.9,
     paddingTop: theme.spacing.base,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    paddingHorizontal: theme.spacing.lg,
-    paddingBottom: theme.spacing.sm,
-  },
-  closeButton: {
-    padding: theme.spacing.sm,
-  },
   content: {
     flex: 1,
     paddingHorizontal: theme.spacing.lg,
   },
-  urgencyBanner: {
-    padding: theme.spacing.base,
-    borderRadius: theme.radius.md,
-    marginBottom: theme.spacing.lg,
-    alignItems: 'center',
-  },
-  urgencyText: {
-    color: theme.colors.neutral.white,
-    fontSize: theme.typography.fontSizes.sm,
-    fontWeight: theme.typography.fontWeights.semibold,
-    textAlign: 'center',
-  },
-  titleSection: {
-    alignItems: 'center',
-    marginBottom: theme.spacing['2xl'],
-  },
-  title: {
-    fontSize: theme.typography.fontSizes['4xl'],
-    fontWeight: theme.typography.fontWeights.bold,
-    color: theme.colors.neutral[900],
-    textAlign: 'center',
-    marginBottom: theme.spacing.sm,
-  },
-  subtitle: {
-    fontSize: theme.typography.fontSizes.lg,
-    color: theme.colors.neutral[600],
-    textAlign: 'center',
-    lineHeight: theme.typography.lineHeights.relaxed * theme.typography.fontSizes.lg,
-  },
-  socialProof: {
-    alignItems: 'center',
-    marginBottom: theme.spacing['2xl'],
-    paddingVertical: theme.spacing.lg,
-    backgroundColor: theme.colors.neutral[50],
-    borderRadius: theme.radius.lg,
-  },
-  socialProofRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: theme.spacing.sm,
-  },
-  ratingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.xs,
-  },
-  ratingText: {
-    fontSize: theme.typography.fontSizes.sm,
-    color: theme.colors.neutral[700],
-    marginLeft: theme.spacing.sm,
-  },
-  userCount: {
-    fontSize: theme.typography.fontSizes.base,
-    color: theme.colors.neutral[600],
-    fontWeight: theme.typography.fontWeights.medium,
-  },
-  plansContainer: {
-    gap: theme.spacing.base,
-    marginBottom: theme.spacing['2xl'],
-  },
-  planCard: {
-    backgroundColor: theme.colors.neutral.white,
-    borderRadius: theme.radius.xl,
-    padding: theme.spacing.lg,
-    borderWidth: 2,
-    borderColor: theme.colors.neutral[200],
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  planCardSelected: {
-    borderColor: theme.colors.primary[500],
-    ...theme.shadows.lg,
-  },
-  planCardPopular: {
-    borderColor: theme.colors.primary[500],
-    ...theme.shadows.xl,
-  },
-  popularBadge: {
-    position: 'absolute',
-    top: -1,
-    right: theme.spacing.lg,
-    backgroundColor: theme.colors.primary[500],
-    paddingHorizontal: theme.spacing.base,
-    paddingVertical: theme.spacing.xs,
-    borderBottomLeftRadius: theme.radius.md,
-    borderBottomRightRadius: theme.radius.md,
-    overflow: 'hidden',
-  },
-  shimmerOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: -width,
-    width: '100%',
-    height: '100%',
-    backgroundColor: 'rgba(255, 255, 255, 0.3)',
-  },
-  popularText: {
-    color: theme.colors.neutral.white,
-    fontSize: theme.typography.fontSizes.xs,
-    fontWeight: theme.typography.fontWeights.semibold,
-  },
-  discountBadge: {
-    position: 'absolute',
-    top: theme.spacing.base,
-    left: -theme.spacing.sm,
-    backgroundColor: theme.colors.error,
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: theme.spacing.xs,
-    borderRadius: theme.radius.sm,
-    transform: [{ rotate: '-15deg' }],
-  },
-  discountText: {
-    color: theme.colors.neutral.white,
-    fontSize: theme.typography.fontSizes.xs,
-    fontWeight: theme.typography.fontWeights.bold,
-  },
-  planHeader: {
-    marginBottom: theme.spacing.lg,
-  },
-  planName: {
-    fontSize: theme.typography.fontSizes.xl,
-    fontWeight: theme.typography.fontWeights.bold,
-    color: theme.colors.neutral[900],
-    marginBottom: theme.spacing.xs,
-  },
-  priceContainer: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: theme.spacing.xs,
-  },
-  originalPrice: {
-    fontSize: theme.typography.fontSizes.base,
-    color: theme.colors.neutral[500],
-    textDecorationLine: 'line-through',
-  },
-  price: {
-    fontSize: theme.typography.fontSizes['3xl'],
-    fontWeight: theme.typography.fontWeights.bold,
-    color: theme.colors.primary[500],
-  },
-  period: {
-    fontSize: theme.typography.fontSizes.base,
-    color: theme.colors.neutral[600],
-  },
-  featuresContainer: {
-    gap: theme.spacing.sm,
-  },
-  featureRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-  },
-  featureText: {
-    flex: 1,
-    fontSize: theme.typography.fontSizes.base,
-    color: theme.colors.neutral[700],
-    lineHeight: theme.typography.lineHeights.normal * theme.typography.fontSizes.base,
-  },
-  testimonial: {
-    backgroundColor: theme.colors.primary[50],
-    padding: theme.spacing.lg,
-    borderRadius: theme.radius.lg,
-    marginBottom: theme.spacing.lg,
-  },
-  testimonialText: {
-    fontSize: theme.typography.fontSizes.base,
-    color: theme.colors.primary[700],
-    fontStyle: 'italic',
-    textAlign: 'center',
-    lineHeight: theme.typography.lineHeights.relaxed * theme.typography.fontSizes.base,
-  },
-  ctaContainer: {
-    padding: theme.spacing.lg,
-    paddingBottom: Platform.OS === 'ios' ? theme.spacing['2xl'] : theme.spacing.lg,
-    backgroundColor: theme.colors.neutral.white,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.neutral[200],
-  },
   ctaButton: {
     borderRadius: theme.radius.xl,
-    overflow: 'hidden',
     marginBottom: theme.spacing.sm,
+    overflow: 'hidden',
     ...theme.shadows.lg,
   },
   ctaButtonLoading: {
     opacity: 0.7,
   },
+  ctaContainer: {
+    backgroundColor: theme.colors.neutral.white,
+    borderTopColor: theme.colors.neutral[200],
+    borderTopWidth: 1,
+    padding: theme.spacing.lg,
+    paddingBottom: Platform.OS === 'ios' ? theme.spacing['2xl'] : theme.spacing.lg,
+  },
   ctaGradient: {
-    paddingVertical: theme.spacing.lg,
     alignItems: 'center',
+    paddingVertical: theme.spacing.lg,
   },
   ctaText: {
     color: theme.colors.neutral.white,
@@ -513,8 +292,124 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.fontWeights.bold,
   },
   disclaimer: {
-    fontSize: theme.typography.fontSizes.sm,
     color: theme.colors.neutral[500],
+    fontSize: theme.typography.fontSizes.sm,
+    textAlign: 'center',
+  },
+  featureRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
+  },
+  featureText: {
+    color: theme.colors.neutral[700],
+    flex: 1,
+    fontSize: theme.typography.fontSizes.base,
+    lineHeight: theme.typography.lineHeights.normal * theme.typography.fontSizes.base,
+  },
+  featuresContainer: {
+    gap: theme.spacing.sm,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingBottom: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.lg,
+  },
+  overlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  period: {
+    color: theme.colors.neutral[600],
+    fontSize: theme.typography.fontSizes.base,
+  },
+  planCard: {
+    backgroundColor: theme.colors.neutral.white,
+    borderColor: theme.colors.neutral[200],
+    borderRadius: theme.radius.xl,
+    borderWidth: 2,
+    overflow: 'hidden',
+    padding: theme.spacing.lg,
+    position: 'relative',
+  },
+  planCardPopular: {
+    borderColor: theme.colors.primary[500],
+    ...theme.shadows.xl,
+  },
+  planCardSelected: {
+    borderColor: theme.colors.primary[500],
+    ...theme.shadows.lg,
+  },
+  planHeader: {
+    marginBottom: theme.spacing.lg,
+  },
+  planName: {
+    color: theme.colors.neutral[900],
+    fontSize: theme.typography.fontSizes.xl,
+    fontWeight: theme.typography.fontWeights.bold,
+    marginBottom: theme.spacing.xs,
+  },
+  plansContainer: {
+    gap: theme.spacing.base,
+    marginBottom: theme.spacing['2xl'],
+  },
+  popularBadge: {
+    backgroundColor: theme.colors.primary[500],
+    borderBottomLeftRadius: theme.radius.md,
+    borderBottomRightRadius: theme.radius.md,
+    overflow: 'hidden',
+    paddingHorizontal: theme.spacing.base,
+    paddingVertical: theme.spacing.xs,
+    position: 'absolute',
+    right: theme.spacing.lg,
+    top: -1,
+  },
+  popularText: {
+    color: theme.colors.neutral.white,
+    fontSize: theme.typography.fontSizes.xs,
+    fontWeight: theme.typography.fontWeights.semibold,
+  },
+  priceContainer: {
+    alignItems: 'baseline',
+    flexDirection: 'row',
+    gap: theme.spacing.xs,
+  },
+  shimmerOverlay: {
+    backgroundColor: 'rgba(255, 255, 255, 0.3)',
+    height: '100%',
+    left: -width,
+    position: 'absolute',
+    top: 0,
+    width: '100%',
+  },
+  subtitle: {
+    color: theme.colors.neutral[600],
+    fontSize: theme.typography.fontSizes.lg,
+    lineHeight: theme.typography.lineHeights.relaxed * theme.typography.fontSizes.lg,
+    textAlign: 'center',
+  },
+  title: {
+    color: theme.colors.neutral[900],
+    fontSize: theme.typography.fontSizes['4xl'],
+    fontWeight: theme.typography.fontWeights.bold,
+    marginBottom: theme.spacing.sm,
+    textAlign: 'center',
+  },
+  titleSection: {
+    alignItems: 'center',
+    marginBottom: theme.spacing['2xl'],
+  },
+  urgencyBanner: {
+    alignItems: 'center',
+    borderRadius: theme.radius.md,
+    marginBottom: theme.spacing.lg,
+    padding: theme.spacing.base,
+  },
+  urgencyText: {
+    color: theme.colors.neutral.white,
+    fontSize: theme.typography.fontSizes.sm,
+    fontWeight: theme.typography.fontWeights.semibold,
     textAlign: 'center',
   },
 });

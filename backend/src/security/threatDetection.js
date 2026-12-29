@@ -52,7 +52,7 @@ class ThreatDetectionSystem {
       xss: [
         /<script[^>]*>[\s\S]*?<\/script>/gi,
         /javascript:/i,
-        /on\w+\s*=\s*["\'][^"\']*["\']?/i,
+        /on\w+\s*=\s*["'][^"']*["']?/i,
         /<iframe[^>]*>[\s\S]*?<\/iframe>/gi,
         /eval\s*\(/i
       ],
@@ -63,7 +63,7 @@ class ThreatDetectionSystem {
         /\.\.\\/g,
         /%2e%2e%2f/gi,
         /%2e%2e%5c/gi,
-        /\.\.\%2f/gi
+        /\.\.%2f/gi
       ],
       
       // Command injection patterns

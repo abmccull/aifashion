@@ -4,8 +4,17 @@
  */
 
 // Mock winston before requiring logger
+const mockWinstonLogger = {
+  info: jest.fn(),
+  error: jest.fn(),
+  warn: jest.fn(),
+  debug: jest.fn(),
+  log: jest.fn()
+};
+
 jest.mock('winston', () => ({
   createLogger: jest.fn(() => mockWinstonLogger),
+  addColors: jest.fn(),
   format: {
     combine: jest.fn(),
     timestamp: jest.fn(),
@@ -13,13 +22,16 @@ jest.mock('winston', () => ({
     json: jest.fn(),
     printf: jest.fn(),
     colorize: jest.fn(),
-    simple: jest.fn()
+    simple: jest.fn(),
+    prettyPrint: jest.fn()
   },
   transports: {
     Console: jest.fn(),
     File: jest.fn()
   }
 }));
+
+jest.mock('winston-daily-rotate-file', () => jest.fn());
 
 jest.mock('../../../config/environment', () => ({
   NODE_ENV: 'test',
@@ -30,13 +42,6 @@ jest.mock('../../../config/environment', () => ({
 }));
 
 const winston = require('winston');
-const mockWinstonLogger = {
-  info: jest.fn(),
-  error: jest.fn(),
-  warn: jest.fn(),
-  debug: jest.fn(),
-  log: jest.fn()
-};
 
 // Now require the logger after mocking
 const logger = require('../../../utils/logger');

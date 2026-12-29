@@ -338,7 +338,7 @@ class ValidationMiddleware {
     }
 
     if (requireSpecialChars) {
-      validation = validation.matches(/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/)
+      validation = validation.matches(/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/)
         .withMessage('Password must contain at least one special character');
     }
 

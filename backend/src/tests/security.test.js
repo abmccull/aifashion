@@ -182,7 +182,9 @@ describe('Security Module Tests', () => {
       // Clean up test file
       try {
         await fs.unlink(testFilePath);
-      } catch {}
+      } catch (error) {
+        // Temp file may already be gone.
+      }
     });
 
     it('should scan safe file successfully', async () => {

@@ -176,7 +176,7 @@ export const OptimizedImageV2: React.FC<OptimizedImageProps> = ({
       // Check if cache entry is expired
       if (Date.now() > cacheEntry.expiresAt) {
         cacheMetadata.delete(key);
-        if (await FileSystem.getInfoAsync(cacheEntry.uri)).exists) {
+        if ((await FileSystem.getInfoAsync(cacheEntry.uri)).exists) {
           await FileSystem.deleteAsync(cacheEntry.uri);
         }
         return null;

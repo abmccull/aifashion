@@ -113,10 +113,6 @@ export default function PreviewScreen({ navigation, route }: Props) {
     }
   };
 
-  const handleGoHome = () => {
-    navigation.navigate('Home');
-  };
-
   const handleSavePhoto = () => {
     // TODO: Implement save functionality
     if (type === 'user') {
@@ -202,7 +198,7 @@ export default function PreviewScreen({ navigation, route }: Props) {
 
           {/* Next Steps */}
           <View style={styles.nextStepsContainer}>
-            <Text style={styles.sectionTitle}>What's Next?</Text>
+            <Text style={styles.sectionTitle}>What&apos;s Next?</Text>
             <View style={styles.stepItem}>
               <Text style={styles.stepIcon}>✨</Text>
               <Text style={styles.stepText}>
@@ -238,56 +234,153 @@ export default function PreviewScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
+  actionButtons: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.lg,
+  },
+  categoryBadge: {
+    alignSelf: 'flex-start',
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+  },
+  categoryText: {
+    color: '#fff',
+    fontSize: TYPOGRAPHY.fontSizes.xs,
+    fontWeight: TYPOGRAPHY.fontWeights.semibold,
+  },
   container: {
-    flex: 1,
     backgroundColor: COLORS.neutral[50],
+    flex: 1,
+  },
+  errorContainer: {
+    alignItems: 'center',
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.xl,
+  },
+  errorText: {
+    color: COLORS.error,
+    fontSize: TYPOGRAPHY.fontSizes.lg,
+    marginBottom: SPACING.xl,
+    textAlign: 'center',
+  },
+  imageContainer: {
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.lg,
+  },
+  infoContainer: {
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.lg,
   },
   loadingContainer: {
     flex: 1,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.lg,
   },
-  previewImage: {
-    width: '100%',
-    height: 300,
-    borderRadius: RADIUS.lg,
-    marginBottom: SPACING.xl,
-  },
   loadingContent: {
+    alignItems: 'center',
     flex: 1,
     justifyContent: 'center',
-    alignItems: 'center',
+  },
+  loadingSubtext: {
+    color: COLORS.neutral[600],
+    fontSize: TYPOGRAPHY.fontSizes.base,
+    marginTop: SPACING.sm,
+    textAlign: 'center',
   },
   loadingTitle: {
+    color: COLORS.neutral[900],
     fontSize: TYPOGRAPHY.fontSizes.xl,
     fontWeight: TYPOGRAPHY.fontWeights.semibold,
-    color: COLORS.neutral[900],
     marginTop: SPACING.md,
     textAlign: 'center',
   },
-  loadingSubtext: {
-    fontSize: TYPOGRAPHY.fontSizes.base,
-    color: COLORS.neutral[600],
-    textAlign: 'center',
-    marginTop: SPACING.sm,
+  nextStepsContainer: {
+    backgroundColor: '#fff',
+    borderRadius: RADIUS.lg,
+    elevation: 2,
+    marginBottom: SPACING.lg,
+    padding: SPACING.lg,
+    shadowColor: COLORS.neutral[900],
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
   },
-  errorContainer: {
+  photoDetails: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: SPACING.xl,
   },
-  errorText: {
-    fontSize: TYPOGRAPHY.fontSizes.lg,
-    color: COLORS.error,
-    textAlign: 'center',
+  photoEmoji: {
+    fontSize: 40,
+  },
+  photoIcon: {
+    alignItems: 'center',
+    backgroundColor: COLORS.primary[100],
+    borderRadius: RADIUS.full,
+    height: 80,
+    justifyContent: 'center',
+    marginRight: SPACING.lg,
+    width: 80,
+  },
+  photoInfoCard: {
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    borderRadius: RADIUS.lg,
+    elevation: 2,
+    flexDirection: 'row',
+    marginBottom: SPACING.lg,
+    padding: SPACING.lg,
+    shadowColor: COLORS.neutral[900],
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+  },
+  photoSubtitle: {
+    color: COLORS.neutral[600],
+    fontSize: TYPOGRAPHY.fontSizes.base,
+    marginBottom: SPACING.sm,
+  },
+  photoTitle: {
+    color: COLORS.neutral[900],
+    fontSize: TYPOGRAPHY.fontSizes.xl,
+    fontWeight: TYPOGRAPHY.fontWeights.semibold,
+    marginBottom: SPACING.xs,
+  },
+  previewImage: {
+    borderRadius: RADIUS.lg,
+    height: 300,
     marginBottom: SPACING.xl,
+    width: '100%',
+  },
+  primaryButton: {
+    alignItems: 'center',
+    backgroundColor: COLORS.primary[500],
+    borderRadius: RADIUS.lg,
+    flex: 1,
+    paddingVertical: SPACING.md,
+  },
+  primaryButtonText: {
+    color: '#fff',
+    fontSize: TYPOGRAPHY.fontSizes.base,
+    fontWeight: TYPOGRAPHY.fontWeights.semibold,
+  },
+  resultImage: {
+    borderRadius: RADIUS.lg,
+    elevation: 4,
+    height: 250,
+    shadowColor: COLORS.neutral[900],
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    width: '100%',
   },
   retryButton: {
     backgroundColor: COLORS.primary[500],
+    borderRadius: RADIUS.lg,
     paddingHorizontal: SPACING.xl,
     paddingVertical: SPACING.md,
-    borderRadius: RADIUS.lg,
   },
   retryButtonText: {
     color: '#fff',
@@ -297,94 +390,24 @@ const styles = StyleSheet.create({
   scrollView: {
     flex: 1,
   },
-  imageContainer: {
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.lg,
-  },
-  resultImage: {
-    width: '100%',
-    height: 250,
-    borderRadius: RADIUS.lg,
-    shadowColor: COLORS.neutral[900],
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  infoContainer: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.lg,
-  },
-  photoInfoCard: {
-    flexDirection: 'row',
+  secondaryButton: {
     alignItems: 'center',
     backgroundColor: '#fff',
-    padding: SPACING.lg,
+    borderColor: COLORS.neutral[300],
     borderRadius: RADIUS.lg,
-    marginBottom: SPACING.lg,
-    shadowColor: COLORS.neutral[900],
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  photoIcon: {
-    width: 80,
-    height: 80,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.primary[100],
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: SPACING.lg,
-  },
-  photoEmoji: {
-    fontSize: 40,
-  },
-  photoDetails: {
+    borderWidth: 1,
     flex: 1,
+    paddingVertical: SPACING.md,
   },
-  photoTitle: {
-    fontSize: TYPOGRAPHY.fontSizes.xl,
-    fontWeight: TYPOGRAPHY.fontWeights.semibold,
-    color: COLORS.neutral[900],
-    marginBottom: SPACING.xs,
-  },
-  photoSubtitle: {
+  secondaryButtonText: {
+    color: COLORS.neutral[700],
     fontSize: TYPOGRAPHY.fontSizes.base,
-    color: COLORS.neutral[600],
-    marginBottom: SPACING.sm,
-  },
-  categoryBadge: {
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: SPACING.xs,
-    borderRadius: RADIUS.md,
-    alignSelf: 'flex-start',
-  },
-  categoryText: {
-    fontSize: TYPOGRAPHY.fontSizes.xs,
-    fontWeight: TYPOGRAPHY.fontWeights.semibold,
-    color: '#fff',
-  },
-  nextStepsContainer: {
-    backgroundColor: '#fff',
-    padding: SPACING.lg,
-    borderRadius: RADIUS.lg,
-    marginBottom: SPACING.lg,
-    shadowColor: COLORS.neutral[900],
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
+    fontWeight: TYPOGRAPHY.fontWeights.medium,
   },
   sectionTitle: {
+    color: COLORS.neutral[900],
     fontSize: TYPOGRAPHY.fontSizes.lg,
     fontWeight: TYPOGRAPHY.fontWeights.semibold,
-    color: COLORS.neutral[900],
-    marginBottom: SPACING.sm,
-  },
-  stepItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
     marginBottom: SPACING.sm,
   },
   stepIcon: {
@@ -392,42 +415,15 @@ const styles = StyleSheet.create({
     marginRight: SPACING.sm,
     marginTop: 2,
   },
-  stepText: {
-    fontSize: TYPOGRAPHY.fontSizes.base,
-    color: COLORS.neutral[700],
-    flex: 1,
-    lineHeight: TYPOGRAPHY.lineHeights.relaxed * TYPOGRAPHY.fontSizes.base,
-  },
-  actionButtons: {
+  stepItem: {
+    alignItems: 'flex-start',
     flexDirection: 'row',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.lg,
-    gap: SPACING.md,
+    marginBottom: SPACING.sm,
   },
-  primaryButton: {
-    flex: 1,
-    backgroundColor: COLORS.primary[500],
-    paddingVertical: SPACING.md,
-    borderRadius: RADIUS.lg,
-    alignItems: 'center',
-  },
-  primaryButtonText: {
-    color: '#fff',
-    fontSize: TYPOGRAPHY.fontSizes.base,
-    fontWeight: TYPOGRAPHY.fontWeights.semibold,
-  },
-  secondaryButton: {
-    flex: 1,
-    backgroundColor: '#fff',
-    paddingVertical: SPACING.md,
-    borderRadius: RADIUS.lg,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.neutral[300],
-  },
-  secondaryButtonText: {
+  stepText: {
     color: COLORS.neutral[700],
+    flex: 1,
     fontSize: TYPOGRAPHY.fontSizes.base,
-    fontWeight: TYPOGRAPHY.fontWeights.medium,
+    lineHeight: TYPOGRAPHY.lineHeights.relaxed * TYPOGRAPHY.fontSizes.base,
   },
 });

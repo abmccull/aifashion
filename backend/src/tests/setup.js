@@ -6,6 +6,9 @@ jest.mock('@supabase/supabase-js');
 jest.mock('redis');
 jest.mock('@google/generative-ai');
 jest.mock('stripe');
+jest.mock('isomorphic-dompurify', () => ({
+  sanitize: (value) => value
+}));
 
 // Global test timeout
 jest.setTimeout(30000);
