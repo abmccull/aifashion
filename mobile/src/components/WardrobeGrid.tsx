@@ -9,13 +9,12 @@ import {
   StyleSheet,
   Dimensions,
   ImageSourcePropType,
-  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
-  withTiming,
   interpolate,
   runOnJS,
   Layout,
@@ -368,8 +367,11 @@ export const WardrobeGrid: React.FC<WardrobeGridProps> = ({
       <ScrollView
         style={styles.scrollContainer}
         showsVerticalScrollIndicator={false}
-        refreshing={refreshing}
-        onRefresh={onRefresh}
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          ) : undefined
+        }
       >
         {filteredItems.length === 0 ? (
           <View style={styles.emptyContainer}>
@@ -428,95 +430,199 @@ export const WardrobeGrid: React.FC<WardrobeGridProps> = ({
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.colors.neutral.white,
+  addButton: {
+    borderRadius: theme.radius.full,
+    ...theme.shadows.fashion.floating,
   },
-  headerContainer: {
-    flexDirection: 'row',
+  addButtonContainer: {
+    bottom: theme.spacing['2xl'],
+    position: 'absolute',
+    right: theme.spacing.lg,
+  },
+  addButtonGradient: {
     alignItems: 'center',
-    paddingHorizontal: theme.spacing.lg,
-    paddingVertical: theme.spacing.base,
-    gap: theme.spacing.base,
+    borderRadius: 28,
+    height: 56,
+    justifyContent: 'center',
+    width: 56,
   },
-  searchContainer: {
+  cardContent: {
+    padding: theme.spacing.sm,
+  },
+  container: {
+    backgroundColor: theme.colors.neutral.white,
     flex: 1,
-    flexDirection: 'row',
+  },
+  controlButton: {
     alignItems: 'center',
     backgroundColor: theme.colors.neutral[100],
-    borderRadius: theme.radius.xl,
-    paddingHorizontal: theme.spacing.base,
+    borderRadius: theme.radius.lg,
     height: 44,
+    justifyContent: 'center',
+    width: 44,
   },
-  searchIcon: {
-    marginRight: theme.spacing.sm,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: theme.typography.fontSizes.base,
-    color: theme.colors.neutral[900],
+  controlButtonActive: {
+    backgroundColor: theme.colors.primary[100],
   },
   controlsContainer: {
     flexDirection: 'row',
     gap: theme.spacing.sm,
   },
-  controlButton: {
-    width: 44,
-    height: 44,
-    borderRadius: theme.radius.lg,
-    backgroundColor: theme.colors.neutral[100],
-    justifyContent: 'center',
+  emptyContainer: {
     alignItems: 'center',
-  },
-  controlButtonActive: {
-    backgroundColor: theme.colors.primary[100],
-  },
-  filtersContainer: {
-    overflow: 'hidden',
+    flex: 1,
+    justifyContent: 'center',
     paddingHorizontal: theme.spacing.lg,
-    gap: theme.spacing.sm,
+    paddingVertical: theme.spacing['4xl'],
   },
-  filterScroll: {
-    flexDirection: 'row',
+  emptySubtitle: {
+    color: theme.colors.neutral[600],
+    fontSize: theme.typography.fontSizes.base,
+    lineHeight: theme.typography.lineHeights.relaxed * theme.typography.fontSizes.base,
+    textAlign: 'center',
   },
-  filterLabel: {
-    fontSize: theme.typography.fontSizes.sm,
+  emptyTitle: {
+    color: theme.colors.neutral[900],
+    fontSize: theme.typography.fontSizes.xl,
     fontWeight: theme.typography.fontWeights.semibold,
-    color: theme.colors.neutral[700],
-    marginRight: theme.spacing.base,
-    alignSelf: 'center',
+    marginBottom: theme.spacing.sm,
+    marginTop: theme.spacing.lg,
+    textAlign: 'center',
+  },
+  favoriteButton: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    borderRadius: 16,
+    height: 32,
+    justifyContent: 'center',
+    width: 32,
   },
   filterChip: {
+    backgroundColor: theme.colors.neutral[100],
+    borderRadius: theme.radius.full,
+    marginRight: theme.spacing.sm,
     paddingHorizontal: theme.spacing.base,
     paddingVertical: theme.spacing.sm,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.neutral[100],
-    marginRight: theme.spacing.sm,
   },
   filterChipSelected: {
     backgroundColor: theme.colors.primary[500],
   },
   filterChipText: {
-    fontSize: theme.typography.fontSizes.sm,
     color: theme.colors.neutral[700],
+    fontSize: theme.typography.fontSizes.sm,
     fontWeight: theme.typography.fontWeights.medium,
   },
   filterChipTextSelected: {
     color: theme.colors.neutral.white,
   },
-  scrollContainer: {
-    flex: 1,
+  filterLabel: {
+    alignSelf: 'center',
+    color: theme.colors.neutral[700],
+    fontSize: theme.typography.fontSizes.sm,
+    fontWeight: theme.typography.fontWeights.semibold,
+    marginRight: theme.spacing.base,
+  },
+  filterScroll: {
+    flexDirection: 'row',
+  },
+  filtersContainer: {
+    gap: theme.spacing.sm,
+    overflow: 'hidden',
+    paddingHorizontal: theme.spacing.lg,
   },
   gridContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    padding: theme.spacing.lg,
     gap: theme.spacing.base,
     justifyContent: 'space-between',
+    padding: theme.spacing.lg,
+  },
+  headerContainer: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: theme.spacing.base,
+    paddingHorizontal: theme.spacing.lg,
+    paddingVertical: theme.spacing.base,
+  },
+  imageContainer: {
+    borderRadius: theme.radius.lg,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  imageOverlay: {
+    alignItems: 'flex-end',
+    bottom: 0,
+    justifyContent: 'flex-start',
+    left: 0,
+    padding: theme.spacing.sm,
+    position: 'absolute',
+    right: 0,
+    top: 0,
+  },
+  itemBrand: {
+    color: theme.colors.neutral[600],
+    fontSize: theme.typography.fontSizes.sm,
+    marginBottom: theme.spacing.sm,
+  },
+  itemCategory: {
+    color: theme.colors.neutral[900],
+    fontSize: theme.typography.fontSizes.base,
+    fontWeight: theme.typography.fontWeights.semibold,
+    marginBottom: theme.spacing.xs,
+  },
+  itemImage: {
+    height: '100%',
+    width: '100%',
   },
   listContainer: {
     flexDirection: 'column',
     flexWrap: 'nowrap',
+  },
+  loadingContainer: {
+    backgroundColor: theme.colors.neutral.white,
+    flex: 1,
+  },
+  moreTagsText: {
+    color: theme.colors.neutral[500],
+    fontSize: theme.typography.fontSizes.xs,
+    fontWeight: theme.typography.fontWeights.medium,
+  },
+  scrollContainer: {
+    flex: 1,
+  },
+  searchContainer: {
+    alignItems: 'center',
+    backgroundColor: theme.colors.neutral[100],
+    borderRadius: theme.radius.xl,
+    flex: 1,
+    flexDirection: 'row',
+    height: 44,
+    paddingHorizontal: theme.spacing.base,
+  },
+  searchIcon: {
+    marginRight: theme.spacing.sm,
+  },
+  searchInput: {
+    color: theme.colors.neutral[900],
+    flex: 1,
+    fontSize: theme.typography.fontSizes.base,
+  },
+  tag: {
+    backgroundColor: theme.colors.primary[100],
+    borderRadius: theme.radius.sm,
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: theme.spacing.xs,
+  },
+  tagText: {
+    color: theme.colors.primary[700],
+    fontSize: theme.typography.fontSizes.xs,
+    fontWeight: theme.typography.fontWeights.medium,
+  },
+  tagsContainer: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing.xs,
   },
   wardrobeCard: {
     backgroundColor: theme.colors.neutral.white,
@@ -524,110 +630,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...theme.shadows.fashion.card,
     marginBottom: theme.spacing.base,
-  },
-  imageContainer: {
-    position: 'relative',
-    borderRadius: theme.radius.lg,
-    overflow: 'hidden',
-  },
-  itemImage: {
-    width: '100%',
-    height: '100%',
-  },
-  imageOverlay: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    justifyContent: 'flex-start',
-    alignItems: 'flex-end',
-    padding: theme.spacing.sm,
-  },
-  favoriteButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  cardContent: {
-    padding: theme.spacing.sm,
-  },
-  itemCategory: {
-    fontSize: theme.typography.fontSizes.base,
-    fontWeight: theme.typography.fontWeights.semibold,
-    color: theme.colors.neutral[900],
-    marginBottom: theme.spacing.xs,
-  },
-  itemBrand: {
-    fontSize: theme.typography.fontSizes.sm,
-    color: theme.colors.neutral[600],
-    marginBottom: theme.spacing.sm,
-  },
-  tagsContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing.xs,
-    alignItems: 'center',
-  },
-  tag: {
-    backgroundColor: theme.colors.primary[100],
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: theme.spacing.xs,
-    borderRadius: theme.radius.sm,
-  },
-  tagText: {
-    fontSize: theme.typography.fontSizes.xs,
-    color: theme.colors.primary[700],
-    fontWeight: theme.typography.fontWeights.medium,
-  },
-  moreTagsText: {
-    fontSize: theme.typography.fontSizes.xs,
-    color: theme.colors.neutral[500],
-    fontWeight: theme.typography.fontWeights.medium,
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: theme.spacing['4xl'],
-    paddingHorizontal: theme.spacing.lg,
-  },
-  emptyTitle: {
-    fontSize: theme.typography.fontSizes.xl,
-    fontWeight: theme.typography.fontWeights.semibold,
-    color: theme.colors.neutral[900],
-    marginTop: theme.spacing.lg,
-    marginBottom: theme.spacing.sm,
-    textAlign: 'center',
-  },
-  emptySubtitle: {
-    fontSize: theme.typography.fontSizes.base,
-    color: theme.colors.neutral[600],
-    textAlign: 'center',
-    lineHeight: theme.typography.lineHeights.relaxed * theme.typography.fontSizes.base,
-  },
-  addButtonContainer: {
-    position: 'absolute',
-    bottom: theme.spacing['2xl'],
-    right: theme.spacing.lg,
-  },
-  addButton: {
-    borderRadius: theme.radius.full,
-    ...theme.shadows.fashion.floating,
-  },
-  addButtonGradient: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingContainer: {
-    flex: 1,
-    backgroundColor: theme.colors.neutral.white,
   },
 });
 

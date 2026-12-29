@@ -9,16 +9,14 @@ import {
   Text, 
   ScrollView, 
   Modal,
-  Slider
 } from 'react-native';
+import type { TextInputProps } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
 // Accessibility utilities for fashion try-on app
 export class AccessibilityHelper {
   // Screen reader announcements
-  static announce(message: string, options?: { priority?: 'low' | 'high' }) {
-    const priority = options?.priority || 'low';
-    
+  static announce(message: string, _options?: { priority?: 'low' | 'high' }) {
     if (Platform.OS === 'ios') {
       AccessibilityInfo.announceForAccessibility(message);
     } else {
@@ -169,7 +167,7 @@ interface AccessibleTextInputProps {
   accessibilityLabel: string;
   accessibilityHint?: string;
   keyboardType?: 'default' | 'email-address' | 'numeric' | 'phone-pad';
-  autoComplete?: string;
+  autoComplete?: TextInputProps['autoComplete'];
   secureTextEntry?: boolean;
   style?: any;
   error?: string;
@@ -194,7 +192,6 @@ export const AccessibleTextInput: React.FC<AccessibleTextInputProps> = ({
       placeholder={placeholder}
       placeholderTextColor="#999"
       accessibilityLabel={accessibilityLabel}
-      accessibilityHint={accessibilityHint}
       keyboardType={keyboardType}
       autoComplete={autoComplete}
       secureTextEntry={secureTextEntry}
@@ -208,7 +205,7 @@ export const AccessibleTextInput: React.FC<AccessibleTextInputProps> = ({
         },
         style,
       ]}
-      accessibilityState={{ invalid: !!error }}
+      accessibilityHint={error ? `${accessibilityHint || ''} ${error}`.trim() : accessibilityHint}
     />
   );
 };
@@ -237,14 +234,15 @@ export const AccessibleSlider: React.FC<AccessibleSliderProps> = ({
   formatValue = (val) => val.toString(),
   style,
 }) => {
+  const adjust = (direction: 1 | -1) => {
+    const next = Math.min(maximumValue, Math.max(minimumValue, value + direction * step));
+    onValueChange(next);
+  };
+
   return (
-    <Slider
-      value={value}
-      onValueChange={onValueChange}
-      minimumValue={minimumValue}
-      maximumValue={maximumValue}
-      step={step}
-      style={[{ height: 48 }, style]}
+    <View
+      style={[{ height: 48, justifyContent: 'center' }, style]}
+      accessibilityRole="adjustable"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityValue={{
@@ -253,7 +251,17 @@ export const AccessibleSlider: React.FC<AccessibleSliderProps> = ({
         now: value,
         text: formatValue(value),
       }}
-    />
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'increment') {
+          adjust(1);
+        } else if (event.nativeEvent.actionName === 'decrement') {
+          adjust(-1);
+        }
+      }}
+    >
+      <Text>{formatValue(value)}</Text>
+    </View>
   );
 };
 
@@ -359,7 +367,7 @@ export const AccessibleModal: React.FC<AccessibleModalProps> = ({
             maxHeight: '80%',
           }}
           accessibilityLabel={accessibilityLabel}
-          accessibilityRole="dialog"
+          accessibilityViewIsModal
         >
           {children}
           

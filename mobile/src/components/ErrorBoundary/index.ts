@@ -1,4 +1,7 @@
 // Export all error boundary components and utilities
+// Error boundary hook for functional components
+import { ErrorLogger } from '@/services/errorLogger';
+
 export { default as GlobalErrorBoundary } from './GlobalErrorBoundary';
 export { default as ScreenErrorBoundary, withScreenErrorBoundary } from './ScreenErrorBoundary';
 export { default as OfflineHandler, withOfflineHandling, useNetworkState } from './OfflineHandler';
@@ -16,10 +19,6 @@ export {
 // Re-export error logger
 export { ErrorLogger } from '@/services/errorLogger';
 export type { ErrorLogEntry, ErrorContext } from '@/services/errorLogger';
-
-// Error boundary hook for functional components
-import { useEffect } from 'react';
-import { ErrorLogger } from '@/services/errorLogger';
 
 export const useErrorHandler = () => {
   const logError = (error: Error, context?: string, customData?: any) => {
@@ -66,9 +65,15 @@ export const useErrorHandler = () => {
 export const setupGlobalErrorHandlers = () => {
   // Handle unhandled promise rejections
   if (typeof global !== 'undefined') {
-    const originalHandler = global.ErrorUtils?.getGlobalHandler();
-    
-    global.ErrorUtils?.setGlobalHandler?.((error: Error, isFatal?: boolean) => {
+    const errorUtils = (global as typeof globalThis & {
+      ErrorUtils?: {
+        getGlobalHandler: () => ((error: Error, isFatal?: boolean) => void) | undefined;
+        setGlobalHandler: (handler: (error: Error, isFatal?: boolean) => void) => void;
+      };
+    }).ErrorUtils;
+    const originalHandler = errorUtils?.getGlobalHandler();
+
+    errorUtils?.setGlobalHandler((error: Error, isFatal?: boolean) => {
       ErrorLogger.logError(error, {
         context: 'Global Error Handler',
         customData: { isFatal },

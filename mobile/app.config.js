@@ -32,7 +32,7 @@ for (const envVar of requiredEnvVars) {
 
 export default {
   expo: {
-    name: process.env.APP_NAME || "Nano-Banana",
+    name: process.env.APP_NAME || "StyleTryOn",
     slug: "nano-banana",
     version: process.env.APP_VERSION || "1.0.0",
     orientation: "portrait",
@@ -51,9 +51,9 @@ export default {
       bundleIdentifier: process.env.IOS_BUNDLE_ID || "com.nanobana.app",
       buildNumber: process.env.IOS_BUILD_NUMBER || "1",
       infoPlist: {
-        NSCameraUsageDescription: "Nano-Banana needs access to your camera to analyze banana ripeness.",
-        NSPhotoLibraryUsageDescription: "Nano-Banana needs access to your photo library to select and save banana analysis results.",
-        NSPhotoLibraryAddUsageDescription: "Nano-Banana needs permission to save analysis results to your photo library."
+        NSCameraUsageDescription: "This app needs camera access to capture photos for virtual try-on.",
+        NSPhotoLibraryUsageDescription: "This app needs photo library access to choose outfit and try-on images.",
+        NSPhotoLibraryAddUsageDescription: "This app needs permission to save try-on results to your photo library."
       },
       config: {
         usesNonExemptEncryption: false
@@ -83,21 +83,21 @@ export default {
       [
         "expo-camera",
         {
-          cameraPermission: "Allow Nano-Banana to access your camera to analyze banana ripeness."
+          cameraPermission: "Allow camera access to capture photos for virtual try-on."
         }
       ],
       [
         "expo-media-library",
         {
-          photosPermission: "Allow Nano-Banana to access your photos for banana analysis.",
-          savePhotosPermission: "Allow Nano-Banana to save analysis results to your photo library.",
+          photosPermission: "Allow photo library access to choose images for virtual try-on.",
+          savePhotosPermission: "Allow saving try-on results to your photo library.",
           isAccessMediaLocationEnabled: true
         }
       ],
       [
         "expo-image-picker",
         {
-          photosPermission: "Allow Nano-Banana to access your photos to select images for analysis."
+          photosPermission: "Allow photo library access to select images for virtual try-on."
         }
       ]
     ],
@@ -108,11 +108,11 @@ export default {
       SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY,
       
       // API Configuration
-      API_BASE_URL: process.env.API_BASE_URL || "http://localhost:3000/api/v1",
+      API_BASE_URL: process.env.API_BASE_URL || "http://localhost:3000/v1",
       API_TIMEOUT: parseInt(process.env.API_TIMEOUT || "30000"),
       
       // App Configuration
-      APP_NAME: process.env.APP_NAME || "Nano-Banana",
+      APP_NAME: process.env.APP_NAME || "StyleTryOn",
       APP_VERSION: process.env.APP_VERSION || "1.0.0",
       NODE_ENV: process.env.NODE_ENV || "development",
       

@@ -29,7 +29,10 @@ class FieldEncryption {
    * Derive master encryption key from environment secret
    */
   deriveMasterKey() {
-    const secret = (config.SECURITY && config.SECURITY.SESSION_SECRET) || (config.JWT && config.JWT.SECRET);
+    const secret = (config.SECURITY && config.SECURITY.SESSION_SECRET)
+      || (config.JWT && config.JWT.SECRET)
+      || process.env.SESSION_SECRET
+      || process.env.JWT_SECRET;
     if (!secret || secret.length < 32) {
       throw new Error('Encryption secret must be at least 32 characters');
     }
@@ -386,7 +389,7 @@ class FieldEncryption {
    * Clean up expired cache entries
    */
   startCacheCleanup() {
-    setInterval(() => {
+    const timer = setInterval(() => {
       const now = Date.now();
       for (const [key, value] of this.keyCache.entries()) {
         if (value.expiry < now) {
@@ -394,6 +397,9 @@ class FieldEncryption {
         }
       }
     }, 300000); // Clean every 5 minutes
+    if (typeof timer.unref === 'function') {
+      timer.unref();
+    }
   }
 
   /**

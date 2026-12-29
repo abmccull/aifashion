@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -21,11 +21,9 @@ import Animated, {
   withTiming,
   withSequence,
   interpolate,
-  runOnJS,
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import * as MediaLibrary from 'expo-media-library';
 
 import { RootStackParamList } from '../types';
 import { theme } from '../theme/theme';
@@ -33,13 +31,13 @@ import { ImageComparisonSlider } from '../components/ImageComparisonSlider';
 import { LoadingFashion } from '../components/LoadingFashion';
 import { SUCCESS_MESSAGES } from '../constants';
 
-type Props = StackScreenProps<RootStackParamList, 'Preview'>;
+type Props = StackScreenProps<RootStackParamList, 'TryOnResult'>;
 
 const { width, height } = Dimensions.get('window');
 
 export default function TryOnResultScreen({ navigation, route }: Props) {
-  const { photoUri, fromCapture } = route.params;
-  const [isProcessing, setIsProcessing] = useState(fromCapture);
+  const { userImageUri, outfitImageUri } = route.params;
+  const [isProcessing, setIsProcessing] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const [isFavorited, setIsFavorited] = useState(false);
@@ -47,31 +45,24 @@ export default function TryOnResultScreen({ navigation, route }: Props) {
   const [zoomLevel, setZoomLevel] = useState(1);
 
   // Simulate processed result - in real app this would come from AI processing
-  const [processedResult, setProcessedResult] = useState({
-    beforeImage: { uri: photoUri },
-    afterImage: { uri: photoUri }, // Placeholder - would be AI-generated
-    confidence: 0.92,
+  const [processedResult] = useState({
+    beforeImage: { uri: userImageUri },
+    afterImage: { uri: outfitImageUri },
     outfit: {
-      name: 'Summer Dress',
-      brand: 'Zara',
-      color: 'Blue Floral',
-      size: 'M',
-      price: '$49.99',
+      name: 'Selected outfit',
+      brand: '',
+      color: '',
+      size: '',
+      price: '',
     },
     styling: {
-      rating: 4.2,
-      tags: ['Casual', 'Summer', 'Floral', 'Midi'],
-      suggestions: [
-        'Add white sneakers for a casual look',
-        'Try with a denim jacket for layering',
-        'Perfect for brunch or daytime events',
-      ],
+      tags: [] as string[],
+      suggestions: [] as string[],
     },
   });
 
   // Animation values
   const slideUp = useSharedValue(0);
-  const scaleAnimation = useSharedValue(1);
   const fadeIn = useSharedValue(0);
   const favoriteScale = useSharedValue(1);
 
@@ -87,10 +78,7 @@ export default function TryOnResultScreen({ navigation, route }: Props) {
     slideUp.value = withSpring(1, { damping: 15, stiffness: 150 });
     fadeIn.value = withTiming(1, { duration: 800 });
 
-    // Simulate processing if coming from capture
-    if (fromCapture) {
-      simulateProcessing();
-    }
+    simulateProcessing();
 
     return () => {
       StatusBar.setBarStyle('dark-content', true);
@@ -131,7 +119,7 @@ export default function TryOnResultScreen({ navigation, route }: Props) {
 
       await Share.share({
         message: `Check out this amazing outfit I tried on with StyleTryOn! 👗✨`,
-        url: photoUri, // In real app, would share the processed result
+        url: outfitImageUri,
       });
 
       setIsSharing(false);
@@ -303,22 +291,6 @@ export default function TryOnResultScreen({ navigation, route }: Props) {
               style={styles.bottomSheetContent}
               showsVerticalScrollIndicator={false}
             >
-              {/* Confidence Score */}
-              <View style={styles.confidenceContainer}>
-                <Text style={styles.confidenceLabel}>Match Quality</Text>
-                <View style={styles.confidenceBar}>
-                  <View 
-                    style={[
-                      styles.confidenceFill, 
-                      { width: `${processedResult.confidence * 100}%` }
-                    ]} 
-                  />
-                </View>
-                <Text style={styles.confidenceText}>
-                  {(processedResult.confidence * 100).toFixed(0)}% perfect fit
-                </Text>
-              </View>
-
               {/* Outfit Info */}
               <View style={styles.outfitInfo}>
                 <Text style={styles.outfitName}>{processedResult.outfit.name}</Text>
@@ -413,215 +385,274 @@ export default function TryOnResultScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: {
+  actionButton: {
+    alignItems: 'center',
+    borderRadius: theme.radius.xl,
     flex: 1,
-    backgroundColor: theme.colors.neutral.black,
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
+    justifyContent: 'center',
+    paddingVertical: theme.spacing.lg,
   },
-  content: {
+  actionButtons: {
+    flexDirection: 'row',
+    gap: theme.spacing.base,
+    marginBottom: theme.spacing.lg,
+  },
+  bottomSheet: {
+    borderTopLeftRadius: theme.radius['2xl'],
+    borderTopRightRadius: theme.radius['2xl'],
+    bottom: 0,
+    height: height * 0.5,
+    left: 0,
+    overflow: 'hidden',
+    position: 'absolute',
+    right: 0,
+  },
+  bottomSheetContent: {
     flex: 1,
-  },
-  processingContainer: {
-    flex: 1,
-  },
-  processingGradient: {
-    flex: 1,
-  },
-  processingContent: {
-    flex: 1,
-  },
-  processingHeader: {
     paddingHorizontal: theme.spacing.lg,
-    paddingTop: theme.spacing.base,
+  },
+  bottomSheetGradient: {
+    flex: 1,
+  },
+  bottomSheetHandle: {
+    alignSelf: 'center',
+    backgroundColor: theme.colors.neutral[300],
+    borderRadius: 2,
+    height: 4,
+    marginBottom: theme.spacing.lg,
+    marginTop: theme.spacing.base,
+    width: 40,
   },
   closeButton: {
     alignSelf: 'flex-end',
     padding: theme.spacing.sm,
   },
-  processingCenter: {
+  container: {
+    backgroundColor: theme.colors.neutral.black,
     flex: 1,
+  },
+  content: {
+    flex: 1,
+  },
+  favoriteButton: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    borderRadius: 24,
+    height: 48,
     justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: theme.spacing['2xl'],
-    gap: theme.spacing.xl,
+    width: 48,
   },
-  processingTitle: {
-    fontSize: theme.typography.fontSizes['3xl'],
-    fontWeight: theme.typography.fontWeights.bold,
-    color: theme.colors.neutral.white,
-    textAlign: 'center',
+  favoriteButtonActive: {
+    backgroundColor: 'rgba(255, 71, 87, 0.2)',
   },
-  processingSubtitle: {
-    fontSize: theme.typography.fontSizes.lg,
-    color: theme.colors.neutral[300],
-    textAlign: 'center',
-    lineHeight: theme.typography.lineHeights.relaxed * theme.typography.fontSizes.lg,
-  },
-  processingSteps: {
-    alignSelf: 'stretch',
-    gap: theme.spacing.lg,
-    marginTop: theme.spacing['2xl'],
-  },
-  processingStep: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  floatingControls: {
     gap: theme.spacing.base,
-  },
-  processingStepActive: {
-    opacity: 0.8,
-  },
-  processingStepText: {
-    fontSize: theme.typography.fontSizes.base,
-    color: theme.colors.neutral.white,
-    fontWeight: theme.typography.fontWeights.medium,
+    position: 'absolute',
+    right: theme.spacing.lg,
+    top: 120,
   },
   header: {
-    position: 'absolute',
-    top: 0,
     left: 0,
-    right: 0,
-    zIndex: 10,
     paddingTop: theme.spacing['2xl'],
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    zIndex: 10,
+  },
+  headerButton: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    borderRadius: 22,
+    height: 44,
+    justifyContent: 'center',
+    width: 44,
   },
   headerContainer: {
-    flexDirection: 'row',
     alignItems: 'center',
+    flexDirection: 'row',
     justifyContent: 'space-between',
     paddingHorizontal: theme.spacing.lg,
   },
-  headerButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   headerTitle: {
+    color: theme.colors.neutral.white,
     fontSize: theme.typography.fontSizes.lg,
     fontWeight: theme.typography.fontWeights.semibold,
-    color: theme.colors.neutral.white,
   },
   imageContainer: {
     flex: 1,
     position: 'relative',
-  },
-  singleImageContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   imagePlaceholder: {
     alignItems: 'center',
     gap: theme.spacing.lg,
   },
   imagePlaceholderText: {
-    fontSize: theme.typography.fontSizes.xl,
     color: theme.colors.neutral[400],
+    fontSize: theme.typography.fontSizes.xl,
     fontWeight: theme.typography.fontWeights.medium,
   },
-  floatingControls: {
-    position: 'absolute',
-    top: 120, // Below header
-    right: theme.spacing.lg,
-    gap: theme.spacing.base,
-  },
-  zoomButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    justifyContent: 'center',
+  newTryOnButton: {
     alignItems: 'center',
-  },
-  favoriteButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  favoriteButtonActive: {
-    backgroundColor: 'rgba(255, 71, 87, 0.2)',
-  },
-  bottomSheet: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: height * 0.5,
-    borderTopLeftRadius: theme.radius['2xl'],
-    borderTopRightRadius: theme.radius['2xl'],
-    overflow: 'hidden',
-  },
-  bottomSheetGradient: {
-    flex: 1,
-  },
-  bottomSheetHandle: {
-    width: 40,
-    height: 4,
-    backgroundColor: theme.colors.neutral[300],
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginTop: theme.spacing.base,
-    marginBottom: theme.spacing.lg,
-  },
-  bottomSheetContent: {
-    flex: 1,
-    paddingHorizontal: theme.spacing.lg,
-  },
-  confidenceContainer: {
     marginBottom: theme.spacing['2xl'],
+    paddingVertical: theme.spacing.base,
   },
-  confidenceLabel: {
+  newTryOnText: {
+    color: theme.colors.primary[500],
     fontSize: theme.typography.fontSizes.base,
-    fontWeight: theme.typography.fontWeights.semibold,
-    color: theme.colors.neutral[900],
-    marginBottom: theme.spacing.sm,
-  },
-  confidenceBar: {
-    height: 8,
-    backgroundColor: theme.colors.neutral[200],
-    borderRadius: 4,
-    overflow: 'hidden',
-    marginBottom: theme.spacing.sm,
-  },
-  confidenceFill: {
-    height: '100%',
-    backgroundColor: theme.colors.success,
-    borderRadius: 4,
-  },
-  confidenceText: {
-    fontSize: theme.typography.fontSizes.sm,
-    color: theme.colors.success,
     fontWeight: theme.typography.fontWeights.medium,
+  },
+  outfitBrand: {
+    color: theme.colors.neutral[600],
+    fontSize: theme.typography.fontSizes.lg,
+    marginBottom: theme.spacing.base,
+  },
+  outfitDetail: {
+    color: theme.colors.neutral[700],
+    fontSize: theme.typography.fontSizes.base,
+  },
+  outfitDetails: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
   },
   outfitInfo: {
     marginBottom: theme.spacing.xl,
   },
   outfitName: {
+    color: theme.colors.neutral[900],
     fontSize: theme.typography.fontSizes['2xl'],
     fontWeight: theme.typography.fontWeights.bold,
-    color: theme.colors.neutral[900],
     marginBottom: theme.spacing.xs,
   },
-  outfitBrand: {
+  outfitPrice: {
+    color: theme.colors.primary[600],
+    fontWeight: theme.typography.fontWeights.semibold,
+  },
+  primaryButton: {
+    backgroundColor: theme.colors.primary[500],
+    ...theme.shadows.md,
+  },
+  primaryButtonText: {
+    color: theme.colors.neutral.white,
+    fontSize: theme.typography.fontSizes.base,
+    fontWeight: theme.typography.fontWeights.semibold,
+  },
+  processingCenter: {
+    alignItems: 'center',
+    flex: 1,
+    gap: theme.spacing.xl,
+    justifyContent: 'center',
+    paddingHorizontal: theme.spacing['2xl'],
+  },
+  processingContainer: {
+    flex: 1,
+  },
+  processingContent: {
+    flex: 1,
+  },
+  processingGradient: {
+    flex: 1,
+  },
+  processingHeader: {
+    paddingHorizontal: theme.spacing.lg,
+    paddingTop: theme.spacing.base,
+  },
+  processingStep: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: theme.spacing.base,
+  },
+  processingStepActive: {
+    opacity: 0.8,
+  },
+  processingStepText: {
+    color: theme.colors.neutral.white,
+    fontSize: theme.typography.fontSizes.base,
+    fontWeight: theme.typography.fontWeights.medium,
+  },
+  processingSteps: {
+    alignSelf: 'stretch',
+    gap: theme.spacing.lg,
+    marginTop: theme.spacing['2xl'],
+  },
+  processingSubtitle: {
+    color: theme.colors.neutral[300],
     fontSize: theme.typography.fontSizes.lg,
-    color: theme.colors.neutral[600],
+    lineHeight: theme.typography.lineHeights.relaxed * theme.typography.fontSizes.lg,
+    textAlign: 'center',
+  },
+  processingTitle: {
+    color: theme.colors.neutral.white,
+    fontSize: theme.typography.fontSizes['3xl'],
+    fontWeight: theme.typography.fontWeights.bold,
+    textAlign: 'center',
+  },
+  secondaryButton: {
+    backgroundColor: theme.colors.neutral.white,
+    borderColor: theme.colors.primary[500],
+    borderWidth: 2,
+  },
+  secondaryButtonText: {
+    color: theme.colors.primary[500],
+    fontSize: theme.typography.fontSizes.base,
+    fontWeight: theme.typography.fontWeights.semibold,
+  },
+  shareButton: {
+    borderRadius: theme.radius.xl,
+    marginBottom: theme.spacing.base,
+    overflow: 'hidden',
+    ...theme.shadows.md,
+  },
+  shareButtonText: {
+    color: theme.colors.neutral.white,
+    fontSize: theme.typography.fontSizes.base,
+    fontWeight: theme.typography.fontWeights.semibold,
+  },
+  shareGradient: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
+    justifyContent: 'center',
+    paddingVertical: theme.spacing.lg,
+  },
+  singleImageContainer: {
+    alignItems: 'center',
+    flex: 1,
+    justifyContent: 'center',
+  },
+  suggestion: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    gap: theme.spacing.base,
     marginBottom: theme.spacing.base,
   },
-  outfitDetails: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-  },
-  outfitDetail: {
-    fontSize: theme.typography.fontSizes.base,
+  suggestionText: {
     color: theme.colors.neutral[700],
+    flex: 1,
+    fontSize: theme.typography.fontSizes.base,
+    lineHeight: theme.typography.lineHeights.relaxed * theme.typography.fontSizes.base,
   },
-  outfitPrice: {
+  suggestionsContainer: {
+    marginBottom: theme.spacing['2xl'],
+  },
+  suggestionsTitle: {
+    color: theme.colors.neutral[900],
+    fontSize: theme.typography.fontSizes.lg,
     fontWeight: theme.typography.fontWeights.semibold,
-    color: theme.colors.primary[600],
+    marginBottom: theme.spacing.base,
+  },
+  tag: {
+    backgroundColor: theme.colors.primary[100],
+    borderRadius: theme.radius.full,
+    paddingHorizontal: theme.spacing.base,
+    paddingVertical: theme.spacing.sm,
+  },
+  tagText: {
+    color: theme.colors.primary[700],
+    fontSize: theme.typography.fontSizes.sm,
+    fontWeight: theme.typography.fontWeights.medium,
   },
   tagsContainer: {
     flexDirection: 'row',
@@ -629,97 +660,12 @@ const styles = StyleSheet.create({
     gap: theme.spacing.sm,
     marginBottom: theme.spacing.xl,
   },
-  tag: {
-    backgroundColor: theme.colors.primary[100],
-    paddingHorizontal: theme.spacing.base,
-    paddingVertical: theme.spacing.sm,
-    borderRadius: theme.radius.full,
-  },
-  tagText: {
-    fontSize: theme.typography.fontSizes.sm,
-    color: theme.colors.primary[700],
-    fontWeight: theme.typography.fontWeights.medium,
-  },
-  suggestionsContainer: {
-    marginBottom: theme.spacing['2xl'],
-  },
-  suggestionsTitle: {
-    fontSize: theme.typography.fontSizes.lg,
-    fontWeight: theme.typography.fontWeights.semibold,
-    color: theme.colors.neutral[900],
-    marginBottom: theme.spacing.base,
-  },
-  suggestion: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: theme.spacing.base,
-    marginBottom: theme.spacing.base,
-  },
-  suggestionText: {
-    flex: 1,
-    fontSize: theme.typography.fontSizes.base,
-    color: theme.colors.neutral[700],
-    lineHeight: theme.typography.lineHeights.relaxed * theme.typography.fontSizes.base,
-  },
-  actionButtons: {
-    flexDirection: 'row',
-    gap: theme.spacing.base,
-    marginBottom: theme.spacing.lg,
-  },
-  actionButton: {
-    flex: 1,
-    flexDirection: 'row',
+  zoomButton: {
     alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    borderRadius: 22,
+    height: 44,
     justifyContent: 'center',
-    paddingVertical: theme.spacing.lg,
-    borderRadius: theme.radius.xl,
-    gap: theme.spacing.sm,
-  },
-  primaryButton: {
-    backgroundColor: theme.colors.primary[500],
-    ...theme.shadows.md,
-  },
-  primaryButtonText: {
-    fontSize: theme.typography.fontSizes.base,
-    fontWeight: theme.typography.fontWeights.semibold,
-    color: theme.colors.neutral.white,
-  },
-  secondaryButton: {
-    backgroundColor: theme.colors.neutral.white,
-    borderWidth: 2,
-    borderColor: theme.colors.primary[500],
-  },
-  secondaryButtonText: {
-    fontSize: theme.typography.fontSizes.base,
-    fontWeight: theme.typography.fontWeights.semibold,
-    color: theme.colors.primary[500],
-  },
-  shareButton: {
-    borderRadius: theme.radius.xl,
-    overflow: 'hidden',
-    marginBottom: theme.spacing.base,
-    ...theme.shadows.md,
-  },
-  shareGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: theme.spacing.lg,
-    gap: theme.spacing.sm,
-  },
-  shareButtonText: {
-    fontSize: theme.typography.fontSizes.base,
-    fontWeight: theme.typography.fontWeights.semibold,
-    color: theme.colors.neutral.white,
-  },
-  newTryOnButton: {
-    alignItems: 'center',
-    paddingVertical: theme.spacing.base,
-    marginBottom: theme.spacing['2xl'],
-  },
-  newTryOnText: {
-    fontSize: theme.typography.fontSizes.base,
-    color: theme.colors.primary[500],
-    fontWeight: theme.typography.fontWeights.medium,
+    width: 44,
   },
 });

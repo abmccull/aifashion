@@ -30,8 +30,7 @@ class QueueManager {
         keepAlive: 30000,
         connectTimeout: 10000,
         commandTimeout: 5000,
-        retryDelayOnClusterDown: 300,
-        maxRetriesPerRequest: 3
+        retryDelayOnClusterDown: 300
       });
 
       // Setup Redis connection handlers

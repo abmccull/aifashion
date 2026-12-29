@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   SafeAreaView,
   Alert,
-  Dimensions,
 } from 'react-native';
 import { Camera, CameraType, FlashMode, CameraCapturedPicture } from 'expo-camera';
 import { StackScreenProps } from '@react-navigation/stack';
@@ -17,12 +16,10 @@ import { COLORS, SPACING, TYPOGRAPHY, RADIUS } from '@/constants';
 
 type Props = StackScreenProps<RootStackParamList, 'Camera'>;
 
-const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
-
 export default function CameraScreen({ navigation }: Props) {
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
-  const [hasMediaLibraryPermission, setHasMediaLibraryPermission] = useState<boolean | null>(null);
-  const [cameraType, setCameraType] = useState(CameraType.back);
+  const [, setHasMediaLibraryPermission] = useState<boolean | null>(null);
+  const [cameraType] = useState(CameraType.back);
   const [flashMode, setFlashMode] = useState(FlashMode.off);
   const [isCapturing, setIsCapturing] = useState(false);
   const cameraRef = useRef<Camera>(null);
@@ -52,7 +49,7 @@ export default function CameraScreen({ navigation }: Props) {
       });
 
       // Navigate to preview screen with the captured image
-      navigation.navigate('Preview', { imageUri: photo.uri });
+      navigation.navigate('Preview', { imageUri: photo.uri, type: 'user' });
     } catch (error) {
       console.error('Error taking picture:', error);
       Alert.alert('Error', 'Failed to take picture. Please try again.');
@@ -85,7 +82,12 @@ export default function CameraScreen({ navigation }: Props) {
         <Text style={styles.permissionText}>
           Camera access is required to capture photos for virtual try-on. Please enable camera permissions in your device settings.
         </Text>
-        <TouchableOpacity style={styles.settingsButton} onPress={goBack}>
+        <TouchableOpacity
+          style={styles.settingsButton}
+          onPress={goBack}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
           <Text style={styles.settingsButtonText}>Go Back</Text>
         </TouchableOpacity>
       </View>
@@ -104,10 +106,20 @@ export default function CameraScreen({ navigation }: Props) {
         >
           {/* Top Controls */}
           <View style={styles.topControls}>
-            <TouchableOpacity style={styles.controlButton} onPress={goBack}>
+            <TouchableOpacity
+              style={styles.controlButton}
+              onPress={goBack}
+              accessibilityRole="button"
+              accessibilityLabel="Close camera"
+            >
               <Text style={styles.controlButtonText}>✕</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.controlButton} onPress={toggleFlash}>
+            <TouchableOpacity
+              style={styles.controlButton}
+              onPress={toggleFlash}
+              accessibilityRole="button"
+              accessibilityLabel={flashMode === FlashMode.off ? 'Turn flash on' : 'Turn flash off'}
+            >
               <Text style={styles.controlButtonText}>
                 {flashMode === FlashMode.off ? '⚡' : '⚡️'}
               </Text>
@@ -134,6 +146,9 @@ export default function CameraScreen({ navigation }: Props) {
                 ]}
                 onPress={takePicture}
                 disabled={isCapturing}
+                accessibilityRole="button"
+                accessibilityLabel="Take photo"
+                accessibilityState={{ disabled: isCapturing }}
               >
                 <View style={styles.captureButtonInner} />
               </TouchableOpacity>
@@ -157,41 +172,131 @@ export default function CameraScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: {
+  bottomControls: {
+    paddingBottom: SPACING.xl,
+    paddingHorizontal: SPACING.md,
+  },
+  camera: {
     flex: 1,
-    backgroundColor: COLORS.neutral[900],
-  },
-  permissionContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: SPACING.xl,
-    backgroundColor: COLORS.neutral[50],
-  },
-  permissionText: {
-    fontSize: TYPOGRAPHY.fontSizes.lg,
-    textAlign: 'center',
-    color: COLORS.neutral[700],
-    marginBottom: SPACING.xl,
-    lineHeight: TYPOGRAPHY.lineHeights.relaxed * TYPOGRAPHY.fontSizes.lg,
-  },
-  settingsButton: {
-    backgroundColor: COLORS.primary[500],
-    paddingHorizontal: SPACING.xl,
-    paddingVertical: SPACING.md,
-    borderRadius: RADIUS.lg,
-  },
-  settingsButtonText: {
-    color: '#fff',
-    fontSize: TYPOGRAPHY.fontSizes.base,
-    fontWeight: TYPOGRAPHY.fontWeights.semibold,
   },
   cameraContainer: {
     flex: 1,
     overflow: 'hidden',
   },
-  camera: {
+  captureButton: {
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    borderColor: COLORS.primary[500],
+    borderRadius: RADIUS.full,
+    borderWidth: 4,
+    elevation: 5,
+    height: 80,
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    width: 80,
+  },
+  captureButtonActive: {
+    backgroundColor: COLORS.primary[100],
+  },
+  captureButtonInner: {
+    backgroundColor: COLORS.primary[500],
+    borderRadius: RADIUS.full,
+    height: 60,
+    width: 60,
+  },
+  captureContainer: {
+    alignItems: 'center',
+  },
+  container: {
+    backgroundColor: COLORS.neutral[900],
     flex: 1,
+  },
+  controlButton: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    borderRadius: RADIUS.full,
+    height: 44,
+    justifyContent: 'center',
+    width: 44,
+  },
+  controlButtonText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: TYPOGRAPHY.fontWeights.semibold,
+  },
+  guide: {
+    alignItems: 'center',
+  },
+  guideContainer: {
+    alignItems: 'center',
+    flex: 1,
+    justifyContent: 'center',
+  },
+  guideFrame: {
+    backgroundColor: 'transparent',
+    borderColor: COLORS.primary[500],
+    borderRadius: RADIUS.xl,
+    borderStyle: 'dashed',
+    borderWidth: 2,
+    height: 250,
+    width: 250,
+  },
+  guideText: {
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    borderRadius: RADIUS.lg,
+    color: '#fff',
+    fontSize: TYPOGRAPHY.fontSizes.lg,
+    fontWeight: TYPOGRAPHY.fontWeights.medium,
+    marginTop: SPACING.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    textAlign: 'center',
+  },
+  instructionsContainer: {
+    backgroundColor: COLORS.neutral[50],
+    borderTopLeftRadius: RADIUS.xl,
+    borderTopRightRadius: RADIUS.xl,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.lg,
+  },
+  instructionsText: {
+    color: COLORS.neutral[600],
+    fontSize: TYPOGRAPHY.fontSizes.sm,
+    lineHeight: TYPOGRAPHY.lineHeights.relaxed * TYPOGRAPHY.fontSizes.sm,
+  },
+  instructionsTitle: {
+    color: COLORS.neutral[900],
+    fontSize: TYPOGRAPHY.fontSizes.lg,
+    fontWeight: TYPOGRAPHY.fontWeights.semibold,
+    marginBottom: SPACING.sm,
+  },
+  permissionContainer: {
+    alignItems: 'center',
+    backgroundColor: COLORS.neutral[50],
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.xl,
+  },
+  permissionText: {
+    color: COLORS.neutral[700],
+    fontSize: TYPOGRAPHY.fontSizes.lg,
+    lineHeight: TYPOGRAPHY.lineHeights.relaxed * TYPOGRAPHY.fontSizes.lg,
+    marginBottom: SPACING.xl,
+    textAlign: 'center',
+  },
+  settingsButton: {
+    backgroundColor: COLORS.primary[500],
+    borderRadius: RADIUS.lg,
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: SPACING.md,
+  },
+  settingsButtonText: {
+    color: '#fff',
+    fontSize: TYPOGRAPHY.fontSizes.base,
+    fontWeight: TYPOGRAPHY.fontWeights.semibold,
   },
   topControls: {
     flexDirection: 'row',
@@ -199,95 +304,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     paddingTop: SPACING.md,
     zIndex: 1,
-  },
-  controlButton: {
-    width: 44,
-    height: 44,
-    borderRadius: RADIUS.full,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  controlButtonText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: TYPOGRAPHY.fontWeights.semibold,
-  },
-  guideContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  guide: {
-    alignItems: 'center',
-  },
-  guideFrame: {
-    width: 250,
-    height: 250,
-    borderWidth: 2,
-    borderColor: COLORS.primary[500],
-    borderRadius: RADIUS.xl,
-    backgroundColor: 'transparent',
-    borderStyle: 'dashed',
-  },
-  guideText: {
-    color: '#fff',
-    fontSize: TYPOGRAPHY.fontSizes.lg,
-    fontWeight: TYPOGRAPHY.fontWeights.medium,
-    marginTop: SPACING.md,
-    textAlign: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    borderRadius: RADIUS.lg,
-  },
-  bottomControls: {
-    paddingBottom: SPACING.xl,
-    paddingHorizontal: SPACING.md,
-  },
-  captureContainer: {
-    alignItems: 'center',
-  },
-  captureButton: {
-    width: 80,
-    height: 80,
-    borderRadius: RADIUS.full,
-    backgroundColor: '#fff',
-    borderWidth: 4,
-    borderColor: COLORS.primary[500],
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 5,
-  },
-  captureButtonActive: {
-    backgroundColor: COLORS.primary[100],
-  },
-  captureButtonInner: {
-    width: 60,
-    height: 60,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.primary[500],
-  },
-  instructionsContainer: {
-    backgroundColor: COLORS.neutral[50],
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.lg,
-    borderTopLeftRadius: RADIUS.xl,
-    borderTopRightRadius: RADIUS.xl,
-  },
-  instructionsTitle: {
-    fontSize: TYPOGRAPHY.fontSizes.lg,
-    fontWeight: TYPOGRAPHY.fontWeights.semibold,
-    color: COLORS.neutral[900],
-    marginBottom: SPACING.sm,
-  },
-  instructionsText: {
-    fontSize: TYPOGRAPHY.fontSizes.sm,
-    color: COLORS.neutral[600],
-    lineHeight: TYPOGRAPHY.lineHeights.relaxed * TYPOGRAPHY.fontSizes.sm,
   },
 });

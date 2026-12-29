@@ -324,7 +324,7 @@ class ApiOptimizer {
     return fieldsParam
       .split(',')
       .map(field => field.trim())
-      .filter(field => field.length > 0 && /^[a-zA-Z0-9_\.]+$/.test(field));
+      .filter(field => field.length > 0 && /^[a-zA-Z0-9_.]+$/.test(field));
   }
 
   filterResponseFields(data, allowedFields) {
@@ -354,7 +354,7 @@ class ApiOptimizer {
             ...this.filterObjectFields(obj[parent], [childField])
           };
         }
-      } else if (obj.hasOwnProperty(field)) {
+      } else if (Object.prototype.hasOwnProperty.call(obj, field)) {
         filtered[field] = obj[field];
       }
     });

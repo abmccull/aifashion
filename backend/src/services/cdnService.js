@@ -252,12 +252,12 @@ class CDNService {
             .toBuffer();
             
         case 'auto':
-        default:
+        default: {
           // Determine optimal settings based on image characteristics
           const metadata = await sharp(buffer).metadata();
           const hasTransparency = metadata.hasAlpha;
           const isPhoto = metadata.channels >= 3;
-          
+
           if (hasTransparency) {
             return await sharpInstance
               .png({ quality: preset.quality, effort: 4 })
@@ -271,6 +271,7 @@ class CDNService {
               .webp({ quality: preset.quality + 10, effort: 6 })
               .toBuffer();
           }
+        }
       }
       
     } catch (error) {
@@ -534,14 +535,8 @@ class CDNService {
    * Get popular garments for preloading
    */
   async getPopularGarments(limit = 10) {
-    try {
-      // This would query a garments table or use analytics data
-      // For now, return empty array as placeholder
-      return [];
-    } catch (error) {
-      logger.error('Failed to get popular garments:', error);
-      return [];
-    }
+    // Placeholder until a garments catalog query exists.
+    return [];
   }
 
   /**

@@ -70,6 +70,15 @@ export const COLORS = {
     shadow: 'rgba(0, 0, 0, 0.25)',
     background: '#FAFAFA',
   },
+
+  fashion: {
+    tops: '#7B68EE',
+    bottoms: '#5B3DC4',
+    dresses: '#EC4899',
+    outerwear: '#4B2FA1',
+    accessories: '#FFB800',
+    shoes: '#00E5A0',
+  },
 };
 
 // Typography - SF Pro inspired with fashion focus

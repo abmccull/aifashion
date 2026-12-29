@@ -32,7 +32,7 @@ const ErrorToast = ({ text1, text2, props, hide }: any) => {
   return (
     <View style={styles.errorContainer}>
       <View style={styles.iconContainer}>
-        <Ionicons name="alert-circle" size={24} color={COLORS.error[500]} />
+        <Ionicons name="alert-circle" size={24} color={COLORS.error} />
       </View>
       
       <View style={styles.textContainer}>
@@ -73,14 +73,14 @@ const ErrorToast = ({ text1, text2, props, hide }: any) => {
 const WarningToast = ({ text1, text2, hide }: any) => (
   <View style={styles.warningContainer}>
     <View style={styles.iconContainer}>
-      <Ionicons name="warning" size={24} color={COLORS.warning[500]} />
+      <Ionicons name="warning" size={24} color={COLORS.neutral[900]} />
     </View>
     
     <View style={styles.textContainer}>
-      <Text style={[styles.title, { color: COLORS.warning[700] }]} numberOfLines={1}>
+      <Text style={[styles.title, { color: COLORS.neutral[900] }]} numberOfLines={1}>
         {text1}
       </Text>
-      <Text style={[styles.message, { color: COLORS.warning[600] }]} numberOfLines={2}>
+      <Text style={[styles.message, { color: COLORS.neutral[800] }]} numberOfLines={2}>
         {text2}
       </Text>
     </View>
@@ -108,7 +108,7 @@ const NetworkErrorToast = ({ text1, text2, props, hide }: any) => {
   return (
     <View style={styles.networkContainer}>
       <View style={styles.iconContainer}>
-        <Ionicons name="wifi-off" size={24} color={COLORS.neutral[100]} />
+        <Ionicons name="cloud-offline" size={24} color={COLORS.neutral[100]} />
       </View>
       
       <View style={styles.textContainer}>
@@ -158,7 +158,7 @@ export const errorToastConfig: ToastConfig = {
       text2Style={styles.successMessage}
       renderLeadingIcon={() => (
         <View style={styles.successIconContainer}>
-          <Ionicons name="checkmark-circle" size={24} color={COLORS.success[500]} />
+          <Ionicons name="checkmark-circle" size={24} color={COLORS.success} />
         </View>
       )}
     />
@@ -251,17 +251,37 @@ export const showInfoToast = (title: string, message: string, duration: number =
 };
 
 const styles = StyleSheet.create({
-  // Error toast styles
+  actionButton: {
+    backgroundColor: COLORS.error,
+    borderRadius: 4,
+    marginRight: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  actionContainer: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    marginLeft: 8,
+  },
+  actionText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  closeButton: {
+    padding: 4,
+  },
   errorContainer: {
-    flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.error[50],
+    backgroundColor: '#FDECEE',
+    borderLeftColor: COLORS.error,
     borderLeftWidth: 4,
-    borderLeftColor: COLORS.error[500],
+    borderRadius: 8,
+    elevation: 3,
+    flexDirection: 'row',
+    marginHorizontal: 16,
     paddingHorizontal: 16,
     paddingVertical: 12,
-    marginHorizontal: 16,
-    borderRadius: 8,
     shadowColor: '#000',
     shadowOffset: {
       width: 0,
@@ -269,39 +289,47 @@ const styles = StyleSheet.create({
     },
     shadowOpacity: 0.1,
     shadowRadius: 4,
-    elevation: 3,
   },
-  
-  // Warning toast styles
-  warningContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.warning[50],
-    borderLeftWidth: 4,
-    borderLeftColor: COLORS.warning[500],
+  iconContainer: {
+    marginRight: 12,
+  },
+  infoContent: {
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    marginHorizontal: 16,
-    borderRadius: 8,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
   },
-  
-  // Network error toast styles
+  infoIconContainer: {
+    justifyContent: 'center',
+    paddingLeft: 16,
+  },
+  infoMessage: {
+    color: COLORS.primary[600],
+    fontSize: 12,
+  },
+  infoTitle: {
+    color: COLORS.primary[700],
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  infoToast: {
+    backgroundColor: COLORS.primary[50],
+    borderLeftColor: COLORS.primary[500],
+  },
+  message: {
+    color: COLORS.error,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  networkActionButton: {
+    backgroundColor: COLORS.neutral[100],
+  },
   networkContainer: {
-    flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.neutral[800],
+    borderRadius: 8,
+    elevation: 3,
+    flexDirection: 'row',
+    marginHorizontal: 16,
     paddingHorizontal: 16,
     paddingVertical: 12,
-    marginHorizontal: 16,
-    borderRadius: 8,
     shadowColor: '#000',
     shadowOffset: {
       width: 0,
@@ -309,108 +337,54 @@ const styles = StyleSheet.create({
     },
     shadowOpacity: 0.2,
     shadowRadius: 4,
-    elevation: 3,
   },
-  
-  iconContainer: {
-    marginRight: 12,
-  },
-  
-  textContainer: {
-    flex: 1,
-  },
-  
-  title: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.error[700],
-    marginBottom: 2,
-  },
-  
-  message: {
-    fontSize: 12,
-    color: COLORS.error[600],
-    lineHeight: 16,
-  },
-  
-  actionContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginLeft: 8,
-  },
-  
-  actionButton: {
-    backgroundColor: COLORS.error[500],
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 4,
-    marginRight: 8,
-  },
-  
-  networkActionButton: {
-    backgroundColor: COLORS.neutral[100],
-  },
-  
-  actionText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#fff',
-  },
-  
-  closeButton: {
-    padding: 4,
-  },
-  
-  // Success toast styles
-  successToast: {
-    borderLeftColor: COLORS.success[500],
-    backgroundColor: COLORS.success[50],
-  },
-  
   successContent: {
     paddingHorizontal: 16,
   },
-  
-  successTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.success[700],
-  },
-  
-  successMessage: {
-    fontSize: 12,
-    color: COLORS.success[600],
-  },
-  
   successIconContainer: {
     justifyContent: 'center',
     paddingLeft: 16,
   },
-  
-  // Info toast styles
-  infoToast: {
-    borderLeftColor: COLORS.primary[500],
-    backgroundColor: COLORS.primary[50],
+  successMessage: {
+    color: COLORS.success,
+    fontSize: 12,
   },
-  
-  infoContent: {
-    paddingHorizontal: 16,
-  },
-  
-  infoTitle: {
+  successTitle: {
+    color: COLORS.success,
     fontSize: 14,
     fontWeight: '600',
-    color: COLORS.primary[700],
   },
-  
-  infoMessage: {
-    fontSize: 12,
-    color: COLORS.primary[600],
+  successToast: {
+    backgroundColor: COLORS.neutral[50],
+    borderLeftColor: COLORS.success,
   },
-  
-  infoIconContainer: {
-    justifyContent: 'center',
-    paddingLeft: 16,
+  textContainer: {
+    flex: 1,
+  },
+  title: {
+    color: COLORS.error,
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  warningContainer: {
+    alignItems: 'center',
+    backgroundColor: '#FFF6D8',
+    borderLeftColor: COLORS.warning,
+    borderLeftWidth: 4,
+    borderRadius: 8,
+    elevation: 3,
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
   },
 });
 

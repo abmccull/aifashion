@@ -2,6 +2,7 @@
 # Environment Files
 .env*
 *.env*
+!.env.example
 secrets/
 credentials/
 keys/
@@ -28,6 +29,7 @@ coverage/
 # Temp
 temp/
 tmp/
+quarantine/
 
 # OS
 .DS_Store

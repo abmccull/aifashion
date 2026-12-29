@@ -200,12 +200,6 @@ export const OnboardingEnhanced: React.FC<OnboardingEnhancedProps> = ({
             <FloatingElement color={step.primaryColor} delay={600} />
           </View>
           
-          {/* Social proof overlay for first step */}
-          {index === 0 && (
-            <View style={styles.socialProofBadge}>
-              <Text style={styles.socialProofText}>50K+ users</Text>
-            </View>
-          )}
         </View>
 
         {/* Content */}

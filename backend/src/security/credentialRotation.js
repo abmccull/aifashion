@@ -386,12 +386,13 @@ class CredentialRotationManager {
     
     // Additional verification based on credential type
     switch (credentialType) {
-      case 'JWT_SECRET':
+      case 'JWT_SECRET': {
         // Try to generate and verify a token
         const testPayload = { test: true, iat: Math.floor(Date.now() / 1000) };
         const testToken = tokenManager.generateAccessToken(testPayload);
         tokenManager.verifyToken(testToken.token);
         break;
+      }
     }
   }
 

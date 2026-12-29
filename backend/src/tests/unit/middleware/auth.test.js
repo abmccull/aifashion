@@ -19,6 +19,9 @@ jest.mock('../../../config/environment', () => ({
     URL: 'test-supabase-url',
     SERVICE_KEY: 'test-service-key'
   },
+  SECURITY: {
+    SESSION_SECRET: 'test-session-secret-for-testing-purposes-only'
+  },
   MONITORING: {
     LOG_LEVEL: 'error',
     LOG_FILE_PATH: './logs/test.log'
@@ -91,10 +94,17 @@ describe('Auth Middleware', () => {
       expect(token).toBe('test-token');
     });
 
-    it('should extract token from query params', () => {
+    it('should extract token from query params only for websocket upgrades', () => {
       mockReq.query.token = 'query-token';
+      mockReq.headers.upgrade = 'websocket';
       const token = authMiddleware.extractToken(mockReq);
       expect(token).toBe('query-token');
+    });
+
+    it('should ignore query param tokens on ordinary HTTP requests', () => {
+      mockReq.query.token = 'query-token';
+      const token = authMiddleware.extractToken(mockReq);
+      expect(token).toBeNull();
     });
 
     it('should prioritize Authorization header over query params', () => {

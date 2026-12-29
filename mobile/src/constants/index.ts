@@ -5,12 +5,8 @@ export const APP_CONFIG = {
   apiTimeout: 30000,
   maxTryOnHistory: 50,
   freeTryOnLimit: 3, // Conversion optimized: 3 free tries
+  maxUserPhotos: 10,
   cacheExpiration: 24 * 60 * 60 * 1000, // 24 hours
-  socialProof: {
-    userCount: '50,000+',
-    rating: 4.8,
-    reviewCount: '2,500+',
-  },
 };
 
 // Re-export theme elements for backward compatibility
@@ -70,10 +66,7 @@ export const SUBSCRIPTION_PLANS = {
   weekly: {
     id: 'premium_weekly',
     name: 'Weekly Pro',
-    price: 1.99,
     period: 'weekly',
-    originalPrice: 4.99,
-    discount: '60% OFF',
     tryOnLimit: -1, // unlimited
     features: [
       'Unlimited try-ons',
@@ -89,10 +82,7 @@ export const SUBSCRIPTION_PLANS = {
   monthly: {
     id: 'premium_monthly',
     name: 'Monthly Pro',
-    price: 5.99,
     period: 'monthly',
-    originalPrice: 9.99,
-    discount: '40% OFF',
     tryOnLimit: -1,
     features: [
       'Everything in Weekly',
@@ -166,13 +156,7 @@ export const CONVERSION = {
     none: 0,
   },
   urgencyMessages: [
-    'Limited time: 60% off first week!',
-    'Join 50,000+ fashion lovers',
-    'Only 2 days left for this price',
+    'Upgrade to keep trying on outfits',
   ],
-  socialProof: [
-    '"This app changed how I shop!" - Sarah M.',
-    '"Saved me so much time and money" - Alex K.',
-    '"Love seeing outfits before buying" - Maria L.',
-  ],
+  socialProof: [] as string[],
 };

@@ -18,7 +18,13 @@ const {
 } = require('../../../middleware/errorHandler');
 
 // Mock dependencies
-jest.mock('../../../utils/logger');
+jest.mock('../../../utils/logger', () => ({
+  info: jest.fn(),
+  error: jest.fn(),
+  warn: jest.fn(),
+  logError: jest.fn(),
+  logSecurity: jest.fn()
+}));
 jest.mock('../../../config/environment', () => ({
   NODE_ENV: 'test',
   MONITORING: {

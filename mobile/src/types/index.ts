@@ -1,5 +1,6 @@
 // Navigation types
 export type RootStackParamList = {
+  Home: undefined;
   Main: undefined;
   Camera: undefined;
   Preview: { imageUri: string; type: 'user' | 'outfit' };

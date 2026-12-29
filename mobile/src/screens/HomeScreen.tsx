@@ -15,30 +15,19 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
-  withSpring,
   withTiming,
   withSequence,
-  interpolate,
-  runOnJS,
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 
 import { RootStackParamList } from '../types';
 import { theme } from '../theme/theme';
-import { APP_CONFIG, CONVERSION } from '../constants';
-import { WardrobeGrid, WardrobeItem } from '../components/WardrobeGrid';
+import { WardrobeItem } from '../components/WardrobeGrid';
 import { PaywallOptimized } from '../components/PaywallOptimized';
 import { LoadingFashion } from '../components/LoadingFashion';
-import { 
-  EnhancedAccessibilityHelper, 
-  AccessibleHeading, 
-  AccessibleImage, 
-  EnhancedAccessibleButton,
-  EnhancedAccessibleList 
-} from '../components/EnhancedAccessibilityHelper';
 
-const { width, height } = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 
 type Props = StackScreenProps<RootStackParamList, 'Home'>;
 
@@ -50,10 +39,7 @@ export default function HomeScreen({ navigation }: Props) {
   const [greetingIndex, setGreetingIndex] = useState(0);
 
   // Animation values
-  const headerScale = useSharedValue(1);
   const ctaButtonScale = useSharedValue(1);
-  const fabScale = useSharedValue(1);
-
   // Greetings that rotate
   const greetings = [
     'Ready to look amazing?',
@@ -83,32 +69,9 @@ export default function HomeScreen({ navigation }: Props) {
   const loadUserData = async () => {
     setLoading(true);
     try {
-      // Simulate loading recent looks
-      setTimeout(() => {
-        setRecentLooks([
-          {
-            id: '1',
-            image: { uri: 'https://via.placeholder.com/300x400' },
-            category: 'Dress',
-            brand: 'Zara',
-            color: 'Blue',
-            favorite: true,
-            tags: ['Casual', 'Summer'],
-            createdAt: new Date(),
-          },
-          {
-            id: '2',
-            image: { uri: 'https://via.placeholder.com/300x400' },
-            category: 'Top',
-            brand: 'H&M',
-            color: 'White',
-            favorite: false,
-            tags: ['Work', 'Basic'],
-            createdAt: new Date(),
-          },
-        ]);
-        setLoading(false);
-      }, 1000);
+      // Recent looks come from the signed-in user's wardrobe once that API is wired.
+      setRecentLooks([]);
+      setLoading(false);
     } catch (error) {
       console.error('Error loading user data:', error);
       setLoading(false);
@@ -134,11 +97,11 @@ export default function HomeScreen({ navigation }: Props) {
   };
 
   const handleWardrobePress = () => {
-    navigation.navigate('Settings'); // Placeholder - would be Wardrobe
+    navigation.navigate('Wardrobe');
   };
 
   const handleMyLooksPress = () => {
-    navigation.navigate('Preview'); // Placeholder - would be MyLooks
+    navigation.navigate('MyLooks');
   };
 
   const handleSubscribe = async (planId: string) => {
@@ -152,7 +115,7 @@ export default function HomeScreen({ navigation }: Props) {
     }
   };
 
-  const handleItemPress = (item: WardrobeItem) => {
+  const handleItemPress = (_item: WardrobeItem) => {
     navigation.navigate('Camera'); // Placeholder - would pass wardrobeItem
   };
 
@@ -168,10 +131,6 @@ export default function HomeScreen({ navigation }: Props) {
 
   const ctaButtonAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: ctaButtonScale.value }],
-  }));
-
-  const fabAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: fabScale.value }],
   }));
 
   return (
@@ -195,6 +154,8 @@ export default function HomeScreen({ navigation }: Props) {
               <TouchableOpacity 
                 style={styles.profileButton}
                 onPress={() => navigation.navigate('Settings')}
+                accessibilityRole="button"
+                accessibilityLabel="Open settings"
               >
                 <Ionicons name="person-circle-outline" size={32} color={theme.colors.neutral.white} />
               </TouchableOpacity>
@@ -233,6 +194,9 @@ export default function HomeScreen({ navigation }: Props) {
               style={styles.mainCTAButton}
               onPress={handleTryOnPress}
               activeOpacity={0.9}
+              accessibilityRole="button"
+              accessibilityLabel="Try on outfit"
+              accessibilityHint="Opens the camera to capture a photo for virtual try-on"
             >
               <LinearGradient
                 colors={[theme.colors.secondary[400], theme.colors.secondary[500]]}
@@ -254,6 +218,8 @@ export default function HomeScreen({ navigation }: Props) {
             <TouchableOpacity 
               style={styles.quickActionButton}
               onPress={handleWardrobePress}
+              accessibilityRole="button"
+              accessibilityLabel="My wardrobe"
             >
               <View style={styles.quickActionIcon}>
                 <Ionicons name="shirt" size={24} color={theme.colors.primary[500]} />
@@ -264,6 +230,8 @@ export default function HomeScreen({ navigation }: Props) {
             <TouchableOpacity 
               style={styles.quickActionButton}
               onPress={handleMyLooksPress}
+              accessibilityRole="button"
+              accessibilityLabel="Saved looks"
             >
               <View style={styles.quickActionIcon}>
                 <Ionicons name="heart" size={24} color={theme.colors.error} />
@@ -274,11 +242,13 @@ export default function HomeScreen({ navigation }: Props) {
             <TouchableOpacity 
               style={styles.quickActionButton}
               onPress={() => navigation.navigate('Settings')}
+              accessibilityRole="button"
+              accessibilityLabel="Open settings"
             >
               <View style={styles.quickActionIcon}>
                 <Ionicons name="compass" size={24} color={theme.colors.accent.mint} />
               </View>
-              <Text style={styles.quickActionText}>Discover</Text>
+              <Text style={styles.quickActionText}>Settings</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -287,7 +257,11 @@ export default function HomeScreen({ navigation }: Props) {
         <View style={styles.sectionContainer}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Recent Looks</Text>
-            <TouchableOpacity onPress={handleMyLooksPress}>
+            <TouchableOpacity
+              onPress={handleMyLooksPress}
+              accessibilityRole="button"
+              accessibilityLabel="See all saved looks"
+            >
               <Text style={styles.sectionLink}>See all</Text>
             </TouchableOpacity>
           </View>
@@ -303,11 +277,13 @@ export default function HomeScreen({ navigation }: Props) {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.horizontalList}
             >
-              {recentLooks.map((item, index) => (
+              {recentLooks.map((item) => (
                 <TouchableOpacity
                   key={item.id}
                   style={styles.recentLookCard}
                   onPress={() => handleItemPress(item)}
+                  accessibilityRole="button"
+                  accessibilityLabel={item.category}
                 >
                   <View style={styles.recentLookImage}>
                     <View style={[styles.imagePlaceholder, { backgroundColor: theme.colors.neutral[200] }]}>
@@ -340,6 +316,8 @@ export default function HomeScreen({ navigation }: Props) {
               <TouchableOpacity 
                 style={styles.emptyStateButton}
                 onPress={handleTryOnPress}
+                accessibilityRole="button"
+                accessibilityLabel="Take your first photo"
               >
                 <Text style={styles.emptyStateButtonText}>Take your first photo</Text>
               </TouchableOpacity>
@@ -347,29 +325,6 @@ export default function HomeScreen({ navigation }: Props) {
           )}
         </View>
 
-        {/* Social Proof */}
-        <View style={styles.socialProofContainer}>
-          <View style={styles.socialProofCard}>
-            <View style={styles.socialProofRow}>
-              <View style={styles.ratingContainer}>
-                {[...Array(5)].map((_, i) => (
-                  <Ionicons 
-                    key={i} 
-                    name="star" 
-                    size={14} 
-                    color={theme.colors.accent.gold} 
-                  />
-                ))}
-              </View>
-              <Text style={styles.socialProofText}>
-                {APP_CONFIG.socialProof.rating} ({APP_CONFIG.socialProof.reviewCount} reviews)
-              </Text>
-            </View>
-            <Text style={styles.socialProofSubtext}>
-              Join {APP_CONFIG.socialProof.userCount} fashion lovers
-            </Text>
-          </View>
-        </View>
       </ScrollView>
 
       {/* Paywall Modal */}
@@ -386,244 +341,215 @@ export default function HomeScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
     backgroundColor: theme.colors.neutral.white,
-  },
-  headerGradient: {
-    paddingBottom: theme.spacing.lg,
-  },
-  headerContent: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    paddingHorizontal: theme.spacing.lg,
-    paddingTop: theme.spacing.base,
-  },
-  headerLeft: {
     flex: 1,
-  },
-  welcomeText: {
-    fontSize: theme.typography.fontSizes.lg,
-    fontWeight: theme.typography.fontWeights.medium,
-    color: theme.colors.neutral.white,
-    opacity: 0.9,
-    marginBottom: theme.spacing.xs,
-  },
-  greetingText: {
-    fontSize: theme.typography.fontSizes['2xl'],
-    fontWeight: theme.typography.fontWeights.bold,
-    color: theme.colors.neutral.white,
-    lineHeight: theme.typography.lineHeights.tight * theme.typography.fontSizes['2xl'],
-  },
-  headerRight: {
-    marginLeft: theme.spacing.base,
-  },
-  profileButton: {
-    padding: theme.spacing.xs,
-  },
-  triesCounter: {
-    marginTop: theme.spacing.lg,
-    marginHorizontal: theme.spacing.lg,
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    borderRadius: theme.radius.lg,
-    padding: theme.spacing.base,
-  },
-  triesRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    marginBottom: theme.spacing.xs,
-  },
-  triesText: {
-    fontSize: theme.typography.fontSizes.base,
-    fontWeight: theme.typography.fontWeights.semibold,
-    color: theme.colors.neutral.white,
-  },
-  triesWarning: {
-    fontSize: theme.typography.fontSizes.sm,
-    color: theme.colors.accent.gold,
-    fontWeight: theme.typography.fontWeights.medium,
-  },
-  scrollContainer: {
-    flex: 1,
-  },
-  ctaSection: {
-    padding: theme.spacing.lg,
-    alignItems: 'center',
-  },
-  mainCTAButton: {
-    borderRadius: theme.radius.xl,
-    overflow: 'hidden',
-    marginBottom: theme.spacing['2xl'],
-    ...theme.shadows.xl,
-  },
-  ctaGradient: {
-    paddingVertical: theme.spacing.xl,
-    paddingHorizontal: theme.spacing['2xl'],
-    alignItems: 'center',
-    minWidth: width - theme.spacing.lg * 2,
   },
   ctaContent: {
     alignItems: 'center',
     gap: theme.spacing.sm,
   },
-  ctaText: {
-    fontSize: theme.typography.fontSizes['2xl'],
-    fontWeight: theme.typography.fontWeights.bold,
-    color: theme.colors.neutral.white,
+  ctaGradient: {
+    alignItems: 'center',
+    minWidth: width - theme.spacing.lg * 2,
+    paddingHorizontal: theme.spacing['2xl'],
+    paddingVertical: theme.spacing.xl,
+  },
+  ctaSection: {
+    alignItems: 'center',
+    padding: theme.spacing.lg,
   },
   ctaSubtext: {
-    fontSize: theme.typography.fontSizes.base,
     color: theme.colors.neutral.white,
+    fontSize: theme.typography.fontSizes.base,
     opacity: 0.9,
+  },
+  ctaText: {
+    color: theme.colors.neutral.white,
+    fontSize: theme.typography.fontSizes['2xl'],
+    fontWeight: theme.typography.fontWeights.bold,
+  },
+  emptyState: {
+    alignItems: 'center',
+    gap: theme.spacing.base,
+    paddingVertical: theme.spacing['2xl'],
+  },
+  emptyStateButton: {
+    backgroundColor: theme.colors.primary[500],
+    borderRadius: theme.radius.lg,
+    marginTop: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.lg,
+    paddingVertical: theme.spacing.base,
+  },
+  emptyStateButtonText: {
+    color: theme.colors.neutral.white,
+    fontSize: theme.typography.fontSizes.base,
+    fontWeight: theme.typography.fontWeights.semibold,
+  },
+  emptyStateText: {
+    color: theme.colors.neutral[600],
+    fontSize: theme.typography.fontSizes.base,
+    textAlign: 'center',
+  },
+  favoriteOverlay: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    borderRadius: 14,
+    height: 28,
+    justifyContent: 'center',
+    position: 'absolute',
+    right: theme.spacing.xs,
+    top: theme.spacing.xs,
+    width: 28,
+  },
+  greetingText: {
+    color: theme.colors.neutral.white,
+    fontSize: theme.typography.fontSizes['2xl'],
+    fontWeight: theme.typography.fontWeights.bold,
+    lineHeight: theme.typography.lineHeights.tight * theme.typography.fontSizes['2xl'],
+  },
+  headerContent: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: theme.spacing.lg,
+    paddingTop: theme.spacing.base,
+  },
+  headerGradient: {
+    paddingBottom: theme.spacing.lg,
+  },
+  headerLeft: {
+    flex: 1,
+  },
+  headerRight: {
+    marginLeft: theme.spacing.base,
+  },
+  horizontalList: {
+    gap: theme.spacing.base,
+    paddingRight: theme.spacing.lg,
+  },
+  imagePlaceholder: {
+    alignItems: 'center',
+    aspectRatio: 3/4,
+    borderRadius: theme.radius.md,
+    justifyContent: 'center',
+    width: '100%',
+  },
+  loadingContainer: {
+    alignItems: 'center',
+    gap: theme.spacing.base,
+    paddingVertical: theme.spacing['2xl'],
+  },
+  loadingText: {
+    color: theme.colors.neutral[600],
+    fontSize: theme.typography.fontSizes.base,
+  },
+  mainCTAButton: {
+    borderRadius: theme.radius.xl,
+    marginBottom: theme.spacing['2xl'],
+    overflow: 'hidden',
+    ...theme.shadows.xl,
+  },
+  profileButton: {
+    padding: theme.spacing.xs,
+  },
+  quickActionButton: {
+    alignItems: 'center',
+    flex: 1,
+    gap: theme.spacing.sm,
+  },
+  quickActionIcon: {
+    alignItems: 'center',
+    backgroundColor: theme.colors.neutral.white,
+    borderRadius: 28,
+    height: 56,
+    justifyContent: 'center',
+    width: 56,
+    ...theme.shadows.md,
+  },
+  quickActionText: {
+    color: theme.colors.neutral[700],
+    fontSize: theme.typography.fontSizes.sm,
+    fontWeight: theme.typography.fontWeights.medium,
+    textAlign: 'center',
   },
   quickActions: {
     flexDirection: 'row',
     justifyContent: 'space-around',
-    width: '100%',
     paddingHorizontal: theme.spacing.base,
+    width: '100%',
   },
-  quickActionButton: {
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    flex: 1,
-  },
-  quickActionIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: theme.colors.neutral.white,
-    justifyContent: 'center',
-    alignItems: 'center',
-    ...theme.shadows.md,
-  },
-  quickActionText: {
-    fontSize: theme.typography.fontSizes.sm,
-    fontWeight: theme.typography.fontWeights.medium,
-    color: theme.colors.neutral[700],
-    textAlign: 'center',
-  },
-  sectionContainer: {
-    paddingHorizontal: theme.spacing.lg,
-    marginBottom: theme.spacing['2xl'],
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: theme.spacing.lg,
-  },
-  sectionTitle: {
-    fontSize: theme.typography.fontSizes.xl,
-    fontWeight: theme.typography.fontWeights.bold,
-    color: theme.colors.neutral[900],
-  },
-  sectionLink: {
-    fontSize: theme.typography.fontSizes.base,
-    fontWeight: theme.typography.fontWeights.medium,
-    color: theme.colors.primary[500],
-  },
-  loadingContainer: {
-    alignItems: 'center',
-    paddingVertical: theme.spacing['2xl'],
-    gap: theme.spacing.base,
-  },
-  loadingText: {
-    fontSize: theme.typography.fontSizes.base,
+  recentLookBrand: {
     color: theme.colors.neutral[600],
-  },
-  horizontalList: {
-    paddingRight: theme.spacing.lg,
-    gap: theme.spacing.base,
+    fontSize: theme.typography.fontSizes.xs,
   },
   recentLookCard: {
-    width: 120,
     backgroundColor: theme.colors.neutral.white,
     borderRadius: theme.radius.lg,
     padding: theme.spacing.sm,
+    width: 120,
     ...theme.shadows.sm,
   },
   recentLookImage: {
-    position: 'relative',
     marginBottom: theme.spacing.sm,
-  },
-  imagePlaceholder: {
-    width: '100%',
-    aspectRatio: 3/4,
-    borderRadius: theme.radius.md,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  favoriteOverlay: {
-    position: 'absolute',
-    top: theme.spacing.xs,
-    right: theme.spacing.xs,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    position: 'relative',
   },
   recentLookTitle: {
+    color: theme.colors.neutral[900],
     fontSize: theme.typography.fontSizes.sm,
     fontWeight: theme.typography.fontWeights.semibold,
-    color: theme.colors.neutral[900],
     marginBottom: theme.spacing.xs,
   },
-  recentLookBrand: {
-    fontSize: theme.typography.fontSizes.xs,
-    color: theme.colors.neutral[600],
+  scrollContainer: {
+    flex: 1,
   },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: theme.spacing['2xl'],
-    gap: theme.spacing.base,
-  },
-  emptyStateText: {
-    fontSize: theme.typography.fontSizes.base,
-    color: theme.colors.neutral[600],
-    textAlign: 'center',
-  },
-  emptyStateButton: {
-    backgroundColor: theme.colors.primary[500],
-    paddingHorizontal: theme.spacing.lg,
-    paddingVertical: theme.spacing.base,
-    borderRadius: theme.radius.lg,
-    marginTop: theme.spacing.sm,
-  },
-  emptyStateButtonText: {
-    fontSize: theme.typography.fontSizes.base,
-    fontWeight: theme.typography.fontWeights.semibold,
-    color: theme.colors.neutral.white,
-  },
-  socialProofContainer: {
-    paddingHorizontal: theme.spacing.lg,
+  sectionContainer: {
     marginBottom: theme.spacing['2xl'],
+    paddingHorizontal: theme.spacing.lg,
   },
-  socialProofCard: {
-    backgroundColor: theme.colors.primary[50],
-    padding: theme.spacing.lg,
-    borderRadius: theme.radius.lg,
+  sectionHeader: {
     alignItems: 'center',
-  },
-  socialProofRow: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: theme.spacing.lg,
+  },
+  sectionLink: {
+    color: theme.colors.primary[500],
+    fontSize: theme.typography.fontSizes.base,
+    fontWeight: theme.typography.fontWeights.medium,
+  },
+  sectionTitle: {
+    color: theme.colors.neutral[900],
+    fontSize: theme.typography.fontSizes.xl,
+    fontWeight: theme.typography.fontWeights.bold,
+  },
+  triesCounter: {
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    borderRadius: theme.radius.lg,
+    marginHorizontal: theme.spacing.lg,
+    marginTop: theme.spacing.lg,
+    padding: theme.spacing.base,
+  },
+  triesRow: {
     alignItems: 'center',
+    flexDirection: 'row',
     gap: theme.spacing.sm,
     marginBottom: theme.spacing.xs,
   },
-  ratingContainer: {
-    flexDirection: 'row',
-    gap: theme.spacing.xs,
-  },
-  socialProofText: {
+  triesText: {
+    color: theme.colors.neutral.white,
     fontSize: theme.typography.fontSizes.base,
-    fontWeight: theme.typography.fontWeights.medium,
-    color: theme.colors.primary[700],
+    fontWeight: theme.typography.fontWeights.semibold,
   },
-  socialProofSubtext: {
+  triesWarning: {
+    color: theme.colors.accent.gold,
     fontSize: theme.typography.fontSizes.sm,
-    color: theme.colors.primary[600],
+    fontWeight: theme.typography.fontWeights.medium,
+  },
+  welcomeText: {
+    color: theme.colors.neutral.white,
+    fontSize: theme.typography.fontSizes.lg,
+    fontWeight: theme.typography.fontWeights.medium,
+    marginBottom: theme.spacing.xs,
+    opacity: 0.9,
   },
 });

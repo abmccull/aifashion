@@ -28,9 +28,9 @@ jest.mock('expo-constants', () => ({
   default: {
     expoConfig: {
       extra: {
-        apiUrl: 'http://localhost:3000',
-        supabaseUrl: 'http://test-supabase-url',
-        supabaseKey: 'test-supabase-key',
+        API_BASE_URL: 'http://localhost:3000',
+        SUPABASE_URL: 'https://test.supabase.co',
+        SUPABASE_ANON_KEY: 'test-anon-key',
       }
     }
   }
@@ -137,17 +137,14 @@ jest.mock('@supabase/supabase-js', () => ({
   }))
 }));
 
-// Mock API service
-jest.mock('../services/api', () => ({
-  api: {
+// Mock API client used by the app
+jest.mock('../services/apiClient', () => ({
+  apiClient: {
     get: jest.fn(() => Promise.resolve({ data: [] })),
     post: jest.fn(() => Promise.resolve({ data: {} })),
     put: jest.fn(() => Promise.resolve({ data: {} })),
     delete: jest.fn(() => Promise.resolve({ data: {} })),
   },
-  uploadImage: jest.fn(() => Promise.resolve({ url: 'https://test-url.com/image.jpg' })),
-  generateLook: jest.fn(() => Promise.resolve({ id: 'test-look-id', status: 'processing' })),
-  createTryOn: jest.fn(() => Promise.resolve({ id: 'test-render-id', status: 'queued' })),
 }));
 
 // Mock device info
@@ -159,13 +156,6 @@ jest.mock('expo-device', () => ({
   osVersion: '14.0',
 }));
 
-// Mock secure store
-jest.mock('expo-secure-store', () => ({
-  setItemAsync: jest.fn(() => Promise.resolve()),
-  getItemAsync: jest.fn(() => Promise.resolve('test-value')),
-  deleteItemAsync: jest.fn(() => Promise.resolve()),
-}));
-
 // Mock haptics
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(() => Promise.resolve()),
@@ -173,7 +163,8 @@ jest.mock('expo-haptics', () => ({
 }));
 
 // Global test utilities
-global.flushMicrotasks = () => new Promise(resolve => setImmediate(resolve));
+(global as typeof globalThis & { flushMicrotasks?: () => Promise<void> }).flushMicrotasks = () =>
+  new Promise((resolve) => setImmediate(resolve));
 
 // Mock console methods to reduce test noise
 global.console = {

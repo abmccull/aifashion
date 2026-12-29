@@ -133,8 +133,16 @@ const envSchema = Joi.object({
   HEALTH_CHECK_INTERVAL: Joi.number().default(30000)
 }).unknown(true);
 
+// Empty assignments in a copied .env file should behave like unset optional keys.
+const rawEnv = { ...process.env };
+for (const [key, value] of Object.entries(rawEnv)) {
+  if (value === '') {
+    delete rawEnv[key];
+  }
+}
+
 // Validate environment variables
-const { error, value: envVars } = envSchema.validate(process.env);
+const { error, value: envVars } = envSchema.validate(rawEnv);
 
 if (error) {
   throw new Error(`Config validation error: ${error.message}`);

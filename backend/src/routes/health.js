@@ -11,6 +11,16 @@ const router = express.Router();
 const supabase = createClient(config.SUPABASE.URL, config.SUPABASE.ANON_KEY);
 const redis = new Redis(config.REDIS.URL, { lazyConnect: true });
 
+// Root health endpoint used by load balancers and local checks
+router.get('/', (req, res) => {
+  res.json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    service: 'nano-banana-api',
+    version: '1.0.0'
+  });
+});
+
 // Basic liveness probe
 router.get('/live', (req, res) => {
   res.json({

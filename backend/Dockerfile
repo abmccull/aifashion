@@ -1,8 +1,8 @@
 # Multi-stage build for optimized production image
-FROM node:18-alpine AS builder
+FROM node:20-alpine AS builder
 
 # Build arguments
-ARG NODE_VERSION=18
+ARG NODE_VERSION=20
 ARG BUILD_DATE
 ARG VCS_REF
 
@@ -18,18 +18,18 @@ RUN apk add --no-cache python3 make g++ git
 # Set working directory
 WORKDIR /app
 
-# Copy package files
-COPY package*.json ./
+# Copy package files and npm config used by npm ci
+COPY package*.json .npmrc ./
 
 # Install dependencies with exact versions
-RUN npm ci --only=production && \
+RUN npm ci --omit=dev && \
     npm cache clean --force
 
 # Copy application code
 COPY . .
 
 # Production stage
-FROM node:18-alpine
+FROM node:20-alpine
 
 # Install runtime dependencies
 RUN apk add --no-cache \

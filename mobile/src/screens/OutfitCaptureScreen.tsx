@@ -7,7 +7,6 @@ import {
   SafeAreaView,
   Alert,
   Dimensions,
-  Animated as RNAnimated,
   Platform,
   StatusBar,
 } from 'react-native';
@@ -17,12 +16,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
-  withSpring,
   withTiming,
   withRepeat,
   withSequence,
-  interpolate,
-  runOnJS,
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -32,7 +28,7 @@ import { RootStackParamList } from '../types';
 import { theme } from '../theme/theme';
 import { LoadingFashion } from '../components/LoadingFashion';
 
-type Props = StackScreenProps<RootStackParamList, 'Camera'>;
+type Props = StackScreenProps<RootStackParamList, 'OutfitCapture'>;
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
@@ -51,7 +47,6 @@ export default function OutfitCaptureScreen({ navigation }: Props) {
   const overlayOpacity = useSharedValue(0.8);
   const pulseAnimation = useSharedValue(1);
   const captureScale = useSharedValue(1);
-  const guideAnimation = useSharedValue(1);
   const flashAnimation = useSharedValue(0);
 
   useEffect(() => {
@@ -136,9 +131,9 @@ export default function OutfitCaptureScreen({ navigation }: Props) {
 
       // Simulate processing time
       setTimeout(() => {
-        navigation.navigate('Preview', { 
-          photoUri: photo.uri,
-          fromCapture: true 
+        navigation.navigate('Preview', {
+          imageUri: photo.uri,
+          type: 'outfit',
         });
         setIsProcessing(false);
       }, 2000);
@@ -237,8 +232,6 @@ export default function OutfitCaptureScreen({ navigation }: Props) {
         style={styles.camera}
         type={cameraType}
         flashMode={flashMode}
-        autoFocus="on"
-        whiteBalance="auto"
       >
         {/* Flash Overlay */}
         <Animated.View style={[styles.flashOverlay, flashOverlayStyle]} />
@@ -379,201 +372,226 @@ export default function OutfitCaptureScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.colors.neutral.black,
-  },
-  camera: {
-    flex: 1,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: theme.colors.neutral.black,
-    gap: theme.spacing.lg,
-  },
-  loadingText: {
-    fontSize: theme.typography.fontSizes.lg,
-    color: theme.colors.neutral.white,
-    fontWeight: theme.typography.fontWeights.medium,
-  },
-  permissionContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: theme.colors.neutral.white,
-    paddingHorizontal: theme.spacing['2xl'],
-    gap: theme.spacing.lg,
-  },
-  permissionTitle: {
-    fontSize: theme.typography.fontSizes['2xl'],
-    fontWeight: theme.typography.fontWeights.bold,
-    color: theme.colors.neutral[900],
-    textAlign: 'center',
-  },
-  permissionText: {
-    fontSize: theme.typography.fontSizes.base,
-    color: theme.colors.neutral[600],
-    textAlign: 'center',
-    lineHeight: theme.typography.lineHeights.relaxed * theme.typography.fontSizes.base,
-  },
-  permissionButton: {
-    backgroundColor: theme.colors.primary[500],
-    paddingHorizontal: theme.spacing['2xl'],
-    paddingVertical: theme.spacing.lg,
-    borderRadius: theme.radius.xl,
-    marginTop: theme.spacing.base,
-  },
-  permissionButtonText: {
-    fontSize: theme.typography.fontSizes.lg,
-    fontWeight: theme.typography.fontWeights.semibold,
-    color: theme.colors.neutral.white,
-  },
-  flashOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: theme.colors.neutral.white,
-    pointerEvents: 'none',
-  },
-  topControls: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 10,
-  },
-  topControlsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: theme.spacing.lg,
-    paddingTop: theme.spacing.base,
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
-  },
-  centerControls: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  instructionText: {
-    fontSize: theme.typography.fontSizes.base,
-    color: theme.colors.neutral.white,
-    fontWeight: theme.typography.fontWeights.medium,
-    textAlign: 'center',
-  },
-  controlButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  guideOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    justifyContent: 'center',
-    alignItems: 'center',
-    pointerEvents: 'none',
-  },
   bodyGuide: {
-    width: screenWidth * 0.7,
+    alignItems: 'center',
     height: screenHeight * 0.6,
     justifyContent: 'center',
-    alignItems: 'center',
-  },
-  guideFrame: {
-    width: '100%',
-    height: '70%',
-    position: 'relative',
-  },
-  guideCorner: {
-    position: 'absolute',
-    width: 30,
-    height: 30,
-    borderColor: theme.colors.primary[500],
-    borderWidth: 3,
-  },
-  topLeft: {
-    top: 0,
-    left: 0,
-    borderRightWidth: 0,
-    borderBottomWidth: 0,
-    borderTopLeftRadius: theme.radius.lg,
-  },
-  topRight: {
-    top: 0,
-    right: 0,
-    borderLeftWidth: 0,
-    borderBottomWidth: 0,
-    borderTopRightRadius: theme.radius.lg,
-  },
-  bottomLeft: {
-    bottom: 0,
-    left: 0,
-    borderRightWidth: 0,
-    borderTopWidth: 0,
-    borderBottomLeftRadius: theme.radius.lg,
-  },
-  bottomRight: {
-    bottom: 0,
-    right: 0,
-    borderLeftWidth: 0,
-    borderTopWidth: 0,
-    borderBottomRightRadius: theme.radius.lg,
-  },
-  centerDot: {
-    position: 'absolute',
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: 'rgba(123, 104, 238, 0.8)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  centerDotInner: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: theme.colors.neutral.white,
-  },
-  helperTextContainer: {
-    position: 'absolute',
-    bottom: -40,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-  },
-  helperText: {
-    fontSize: theme.typography.fontSizes.sm,
-    color: theme.colors.neutral.white,
-    textAlign: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    paddingHorizontal: theme.spacing.base,
-    paddingVertical: theme.spacing.sm,
-    borderRadius: theme.radius.md,
+    width: screenWidth * 0.7,
   },
   bottomControls: {
-    position: 'absolute',
     bottom: 0,
     left: 0,
+    position: 'absolute',
     right: 0,
+  },
+  bottomControlsContainer: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingBottom: theme.spacing.lg,
+    paddingHorizontal: theme.spacing['2xl'],
   },
   bottomGradient: {
     paddingTop: theme.spacing['3xl'],
   },
-  bottomControlsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  bottomLeft: {
+    borderBottomLeftRadius: theme.radius.lg,
+    borderRightWidth: 0,
+    borderTopWidth: 0,
+    bottom: 0,
+    left: 0,
+  },
+  bottomRight: {
+    borderBottomRightRadius: theme.radius.lg,
+    borderLeftWidth: 0,
+    borderTopWidth: 0,
+    bottom: 0,
+    right: 0,
+  },
+  camera: {
+    flex: 1,
+  },
+  captureButton: {
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  captureButtonContainer: {
+    alignItems: 'center',
+  },
+  captureButtonInner: {
+    alignItems: 'center',
+    backgroundColor: theme.colors.neutral.white,
+    borderRadius: 30,
+    height: 60,
+    justifyContent: 'center',
+    width: 60,
+  },
+  captureButtonOuter: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.3)',
+    borderColor: theme.colors.neutral.white,
+    borderRadius: 40,
+    borderWidth: 3,
+    height: 80,
+    justifyContent: 'center',
+    width: 80,
+  },
+  captureButtonProcessing: {
+    backgroundColor: theme.colors.primary[500],
+  },
+  centerControls: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  centerDot: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(123, 104, 238, 0.8)',
+    borderRadius: 6,
+    height: 12,
+    justifyContent: 'center',
+    position: 'absolute',
+    width: 12,
+  },
+  centerDotInner: {
+    backgroundColor: theme.colors.neutral.white,
+    borderRadius: 2,
+    height: 4,
+    width: 4,
+  },
+  container: {
+    backgroundColor: theme.colors.neutral.black,
+    flex: 1,
+  },
+  controlButton: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    borderRadius: 22,
+    height: 44,
+    justifyContent: 'center',
+    width: 44,
+  },
+  flashOverlay: {
+    backgroundColor: theme.colors.neutral.white,
+    bottom: 0,
+    left: 0,
+    pointerEvents: 'none',
+    position: 'absolute',
+    right: 0,
+    top: 0,
+  },
+  guideCorner: {
+    borderColor: theme.colors.primary[500],
+    borderWidth: 3,
+    height: 30,
+    position: 'absolute',
+    width: 30,
+  },
+  guideFrame: {
+    height: '70%',
+    position: 'relative',
+    width: '100%',
+  },
+  guideOverlay: {
+    alignItems: 'center',
+    bottom: 0,
+    justifyContent: 'center',
+    left: 0,
+    pointerEvents: 'none',
+    position: 'absolute',
+    right: 0,
+    top: 0,
+  },
+  helperText: {
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    borderRadius: theme.radius.md,
+    color: theme.colors.neutral.white,
+    fontSize: theme.typography.fontSizes.sm,
+    paddingHorizontal: theme.spacing.base,
+    paddingVertical: theme.spacing.sm,
+    textAlign: 'center',
+  },
+  helperTextContainer: {
+    alignItems: 'center',
+    bottom: -40,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+  },
+  instructionText: {
+    color: theme.colors.neutral.white,
+    fontSize: theme.typography.fontSizes.base,
+    fontWeight: theme.typography.fontWeights.medium,
+    textAlign: 'center',
+  },
+  loadingContainer: {
+    alignItems: 'center',
+    backgroundColor: theme.colors.neutral.black,
+    flex: 1,
+    gap: theme.spacing.lg,
+    justifyContent: 'center',
+  },
+  loadingText: {
+    color: theme.colors.neutral.white,
+    fontSize: theme.typography.fontSizes.lg,
+    fontWeight: theme.typography.fontWeights.medium,
+  },
+  permissionButton: {
+    backgroundColor: theme.colors.primary[500],
+    borderRadius: theme.radius.xl,
+    marginTop: theme.spacing.base,
     paddingHorizontal: theme.spacing['2xl'],
-    paddingBottom: theme.spacing.lg,
+    paddingVertical: theme.spacing.lg,
+  },
+  permissionButtonText: {
+    color: theme.colors.neutral.white,
+    fontSize: theme.typography.fontSizes.lg,
+    fontWeight: theme.typography.fontWeights.semibold,
+  },
+  permissionContainer: {
+    alignItems: 'center',
+    backgroundColor: theme.colors.neutral.white,
+    flex: 1,
+    gap: theme.spacing.lg,
+    justifyContent: 'center',
+    paddingHorizontal: theme.spacing['2xl'],
+  },
+  permissionText: {
+    color: theme.colors.neutral[600],
+    fontSize: theme.typography.fontSizes.base,
+    lineHeight: theme.typography.lineHeights.relaxed * theme.typography.fontSizes.base,
+    textAlign: 'center',
+  },
+  permissionTitle: {
+    color: theme.colors.neutral[900],
+    fontSize: theme.typography.fontSizes['2xl'],
+    fontWeight: theme.typography.fontWeights.bold,
+    textAlign: 'center',
+  },
+  processingContainer: {
+    alignItems: 'center',
+    gap: theme.spacing.lg,
+    paddingHorizontal: theme.spacing['2xl'],
+  },
+  processingOverlay: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    bottom: 0,
+    justifyContent: 'center',
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
+  },
+  processingSubtext: {
+    color: theme.colors.neutral[300],
+    fontSize: theme.typography.fontSizes.base,
+    textAlign: 'center',
+  },
+  processingText: {
+    color: theme.colors.neutral.white,
+    fontSize: theme.typography.fontSizes.xl,
+    fontWeight: theme.typography.fontWeights.bold,
+    textAlign: 'center',
   },
   sideControl: {
     alignItems: 'center',
@@ -581,62 +599,37 @@ const styles = StyleSheet.create({
     width: 60,
   },
   sideControlText: {
-    fontSize: theme.typography.fontSizes.xs,
     color: theme.colors.neutral[300],
+    fontSize: theme.typography.fontSizes.xs,
     fontWeight: theme.typography.fontWeights.medium,
   },
-  captureButtonContainer: {
-    alignItems: 'center',
-  },
-  captureButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  captureButtonOuter: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: 'rgba(255, 255, 255, 0.3)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 3,
-    borderColor: theme.colors.neutral.white,
-  },
-  captureButtonInner: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: theme.colors.neutral.white,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  captureButtonProcessing: {
-    backgroundColor: theme.colors.primary[500],
-  },
-  processingOverlay: {
-    position: 'absolute',
-    top: 0,
+  topControls: {
     left: 0,
+    position: 'absolute',
     right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
-    justifyContent: 'center',
+    top: 0,
+    zIndex: 10,
+  },
+  topControlsContainer: {
     alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: theme.spacing.lg,
+    paddingTop: theme.spacing.base,
   },
-  processingContainer: {
-    alignItems: 'center',
-    gap: theme.spacing.lg,
-    paddingHorizontal: theme.spacing['2xl'],
+  topLeft: {
+    borderBottomWidth: 0,
+    borderRightWidth: 0,
+    borderTopLeftRadius: theme.radius.lg,
+    left: 0,
+    top: 0,
   },
-  processingText: {
-    fontSize: theme.typography.fontSizes.xl,
-    color: theme.colors.neutral.white,
-    fontWeight: theme.typography.fontWeights.bold,
-    textAlign: 'center',
-  },
-  processingSubtext: {
-    fontSize: theme.typography.fontSizes.base,
-    color: theme.colors.neutral[300],
-    textAlign: 'center',
+  topRight: {
+    borderBottomWidth: 0,
+    borderLeftWidth: 0,
+    borderTopRightRadius: theme.radius.lg,
+    right: 0,
+    top: 0,
   },
 });

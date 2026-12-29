@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import {
   View,
   Image,
+} from 'react-native';
+import {
   PanGestureHandler,
   PanGestureHandlerGestureEvent,
-  State,
-} from 'react-native';
+} from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedGestureHandler,
   useAnimatedStyle,
@@ -84,7 +85,7 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
     <View 
       style={[styles.container, { width, height, borderRadius }]}
       accessibilityLabel={accessibilityLabel}
-      accessibilityRole="slider"
+      accessibilityRole="adjustable"
       accessibilityValue={{ 
         min: 0, 
         max: 1, 
@@ -125,56 +126,56 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
 };
 
 const styles = StyleSheet.create({
+  afterContainer: {
+    left: 0,
+    overflow: 'hidden',
+    position: 'absolute',
+    top: 0,
+  },
   container: {
-    position: 'relative',
     backgroundColor: theme.colors.neutral[100],
     overflow: 'hidden',
+    position: 'relative',
     ...theme.shadows.fashion.card,
   },
-  image: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-  },
-  afterContainer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    overflow: 'hidden',
-  },
-  sliderLine: {
-    position: 'absolute',
-    top: 0,
-    width: 2,
-    backgroundColor: theme.colors.primary[500],
-    zIndex: 1,
-    ...theme.shadows.md,
-  },
   handle: {
+    alignItems: 'center',
+    backgroundColor: theme.colors.neutral.white,
+    borderRadius: 20,
+    height: 40,
+    justifyContent: 'center',
+    marginTop: -20,
     position: 'absolute',
     top: '50%',
     width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: theme.colors.neutral.white,
-    justifyContent: 'center',
-    alignItems: 'center',
     zIndex: 2,
-    marginTop: -20,
     ...theme.shadows.lg,
-    borderWidth: 2,
     borderColor: theme.colors.primary[500],
-  },
-  handleInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
+    borderWidth: 2,
   },
   handleIcon: {
-    width: 6,
-    height: 12,
     backgroundColor: theme.colors.primary[500],
     borderRadius: 1,
+    height: 12,
+    width: 6,
+  },
+  handleInner: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 2,
+  },
+  image: {
+    left: 0,
+    position: 'absolute',
+    top: 0,
+  },
+  sliderLine: {
+    backgroundColor: theme.colors.primary[500],
+    position: 'absolute',
+    top: 0,
+    width: 2,
+    zIndex: 1,
+    ...theme.shadows.md,
   },
 });
 

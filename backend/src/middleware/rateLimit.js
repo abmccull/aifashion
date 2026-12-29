@@ -1,6 +1,11 @@
 const rateLimit = require('express-rate-limit');
 const slowDown = require('express-slow-down');
-const RedisStore = require('rate-limit-redis');
+let RedisStore;
+try {
+  RedisStore = require('rate-limit-redis');
+} catch (error) {
+  RedisStore = null;
+}
 const Redis = require('ioredis');
 const config = require('../config/environment');
 const logger = require('../utils/logger');
@@ -17,6 +22,11 @@ class RateLimitMiddleware {
    */
   async initializeRedis() {
     try {
+      if (process.env.NODE_ENV === 'test') {
+        this.isRedisAvailable = false;
+        return;
+      }
+
       if (config.REDIS?.HOST || config.REDIS?.URL) {
         const redisOptions = config.REDIS.URL ? 
           config.REDIS.URL : 
@@ -85,7 +95,7 @@ class RateLimitMiddleware {
    * Get Redis store for rate limiting (fallback to memory if Redis unavailable)
    */
   getStore() {
-    if (this.isRedisAvailable && this.redis) {
+    if (this.isRedisAvailable && this.redis && RedisStore) {
       return new RedisStore({
         sendCommand: (...args) => this.redis.call(...args),
       });

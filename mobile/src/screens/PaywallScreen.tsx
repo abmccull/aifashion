@@ -11,7 +11,7 @@ import {
 import { StackScreenProps } from '@react-navigation/stack';
 
 import { RootStackParamList } from '@/types';
-import { COLORS, SPACING, TYPOGRAPHY, RADIUS, SUBSCRIPTION_PLANS } from '@/constants';
+import { COLORS, SPACING, TYPOGRAPHY, RADIUS } from '@/constants';
 
 type Props = StackScreenProps<RootStackParamList, 'Paywall'>;
 
@@ -23,7 +23,6 @@ interface PlanFeature {
 interface Plan {
   id: string;
   name: string;
-  price: number;
   period?: string;
   features: PlanFeature[];
   popular?: boolean;
@@ -37,30 +36,23 @@ export default function PaywallScreen({ navigation }: Props) {
     {
       id: 'free',
       name: 'Free',
-      price: 0,
       features: [
-        { text: '5 banana analyses per month', included: true },
-        { text: 'Basic ripeness detection', included: true },
-        { text: 'Advanced AI analysis', included: false },
-        { text: 'Unlimited scans', included: false },
-        { text: 'Ripeness tracking & alerts', included: false },
-        { text: 'Export analysis history', included: false },
-        { text: 'Priority support', included: false },
+        { text: 'Limited virtual try-ons', included: true },
+        { text: 'Save looks to your wardrobe', included: true },
+        { text: 'Unlimited try-ons', included: false },
+        { text: 'Priority rendering', included: false },
       ],
     },
     {
       id: 'premium_monthly',
       name: 'Premium',
-      price: 2.99,
       period: 'month',
       popular: true,
       features: [
-        { text: 'Unlimited banana analyses', included: true },
-        { text: 'Advanced AI analysis', included: true },
-        { text: 'Ripeness tracking & alerts', included: true },
-        { text: 'Export analysis history', included: true },
-        { text: 'Priority support', included: true },
-        { text: '30-day free trial', included: true },
+        { text: 'Unlimited virtual try-ons', included: true },
+        { text: 'Save and organize looks', included: true },
+        { text: 'Priority rendering', included: true },
+        { text: 'Export try-on history', included: true },
       ],
     },
   ];
@@ -83,7 +75,7 @@ export default function PaywallScreen({ navigation }: Props) {
       
       Alert.alert(
         'Success!',
-        'Your Premium subscription is now active. Enjoy unlimited banana scanning!',
+        'Your Premium subscription is now active. Enjoy unlimited try-ons!',
         [{ text: 'OK', onPress: () => navigation.navigate('Home') }]
       );
     } catch (error) {
@@ -110,8 +102,6 @@ export default function PaywallScreen({ navigation }: Props) {
     }
   };
 
-  const selectedPlanData = plans.find(plan => plan.id === selectedPlan);
-
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
@@ -119,7 +109,7 @@ export default function PaywallScreen({ navigation }: Props) {
         <View style={styles.header}>
           <Text style={styles.title}>Unlock Premium Features</Text>
           <Text style={styles.subtitle}>
-            Get unlimited banana scanning and advanced AI analysis
+            Get unlimited virtual try-ons and wardrobe tools
           </Text>
         </View>
 
@@ -129,27 +119,27 @@ export default function PaywallScreen({ navigation }: Props) {
           <View style={styles.benefitItem}>
             <Text style={styles.benefitIcon}>🚀</Text>
             <View style={styles.benefitContent}>
-              <Text style={styles.benefitTitle}>Unlimited Scans</Text>
+              <Text style={styles.benefitTitle}>Unlimited try-ons</Text>
               <Text style={styles.benefitDescription}>
-                Scan as many bananas as you want, whenever you want
+                Try on as many outfits as you want
               </Text>
             </View>
           </View>
           <View style={styles.benefitItem}>
             <Text style={styles.benefitIcon}>🎯</Text>
             <View style={styles.benefitContent}>
-              <Text style={styles.benefitTitle}>Advanced AI Analysis</Text>
+              <Text style={styles.benefitTitle}>Faster results</Text>
               <Text style={styles.benefitDescription}>
-                Get more accurate ripeness detection with detailed insights
+                Priority processing for try-on renders
               </Text>
             </View>
           </View>
           <View style={styles.benefitItem}>
             <Text style={styles.benefitIcon}>📊</Text>
             <View style={styles.benefitContent}>
-              <Text style={styles.benefitTitle}>Tracking & History</Text>
+              <Text style={styles.benefitTitle}>Saved looks</Text>
               <Text style={styles.benefitDescription}>
-                Track ripeness over time and export your analysis history
+                Keep a history of outfits you have tried on
               </Text>
             </View>
           </View>
@@ -178,8 +168,7 @@ export default function PaywallScreen({ navigation }: Props) {
                 <Text style={styles.planName}>{plan.name}</Text>
                 <View style={styles.planPricing}>
                   <Text style={styles.planPrice}>
-                    ${plan.price.toFixed(2)}
-                    {plan.period && <Text style={styles.planPeriod}>/{plan.period}</Text>}
+                    {plan.period ? 'Price shown at checkout' : 'Free'}
                   </Text>
                 </View>
               </View>
@@ -217,7 +206,7 @@ export default function PaywallScreen({ navigation }: Props) {
           <Text style={styles.subscribeButtonText}>
             {isLoading ? 'Processing...' : 
              selectedPlan === 'free' ? 'Continue with Free' : 
-             `Start Free Trial - ${selectedPlanData?.price ? `$${selectedPlanData.price}/month after` : ''}`}
+             'Continue to checkout'}
           </Text>
         </TouchableOpacity>
         
@@ -240,145 +229,59 @@ export default function PaywallScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.neutral[50],
-  },
-  scrollView: {
-    flex: 1,
-  },
-  header: {
+  actionButtons: {
+    backgroundColor: '#fff',
+    borderTopColor: COLORS.neutral[200],
+    borderTopWidth: 1,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.lg,
-    alignItems: 'center',
   },
-  title: {
-    fontSize: TYPOGRAPHY.fontSizes['3xl'],
-    fontWeight: TYPOGRAPHY.fontWeights.bold,
-    color: COLORS.neutral[900],
-    textAlign: 'center',
-    marginBottom: SPACING.sm,
+  benefitContent: {
+    flex: 1,
   },
-  subtitle: {
-    fontSize: TYPOGRAPHY.fontSizes.lg,
+  benefitDescription: {
     color: COLORS.neutral[600],
-    textAlign: 'center',
-    lineHeight: TYPOGRAPHY.lineHeights.relaxed * TYPOGRAPHY.fontSizes.lg,
-  },
-  benefitsContainer: {
-    paddingHorizontal: SPACING.md,
-    marginBottom: SPACING.xl,
-  },
-  benefitsTitle: {
-    fontSize: TYPOGRAPHY.fontSizes.xl,
-    fontWeight: TYPOGRAPHY.fontWeights.semibold,
-    color: COLORS.neutral[900],
-    marginBottom: SPACING.lg,
-  },
-  benefitItem: {
-    flexDirection: 'row',
-    marginBottom: SPACING.lg,
-    alignItems: 'flex-start',
+    fontSize: TYPOGRAPHY.fontSizes.base,
+    lineHeight: TYPOGRAPHY.lineHeights.relaxed * TYPOGRAPHY.fontSizes.base,
   },
   benefitIcon: {
     fontSize: 32,
     marginRight: SPACING.md,
     marginTop: SPACING.xs,
   },
-  benefitContent: {
-    flex: 1,
+  benefitItem: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    marginBottom: SPACING.lg,
   },
   benefitTitle: {
+    color: COLORS.neutral[900],
     fontSize: TYPOGRAPHY.fontSizes.lg,
     fontWeight: TYPOGRAPHY.fontWeights.semibold,
-    color: COLORS.neutral[900],
     marginBottom: SPACING.xs,
   },
-  benefitDescription: {
-    fontSize: TYPOGRAPHY.fontSizes.base,
-    color: COLORS.neutral[600],
-    lineHeight: TYPOGRAPHY.lineHeights.relaxed * TYPOGRAPHY.fontSizes.base,
-  },
-  plansContainer: {
-    paddingHorizontal: SPACING.md,
+  benefitsContainer: {
     marginBottom: SPACING.xl,
+    paddingHorizontal: SPACING.md,
   },
-  plansTitle: {
+  benefitsTitle: {
+    color: COLORS.neutral[900],
     fontSize: TYPOGRAPHY.fontSizes.xl,
     fontWeight: TYPOGRAPHY.fontWeights.semibold,
-    color: COLORS.neutral[900],
     marginBottom: SPACING.lg,
   },
-  planCard: {
-    backgroundColor: '#fff',
-    borderRadius: RADIUS.lg,
-    padding: SPACING.lg,
-    marginBottom: SPACING.md,
-    borderWidth: 2,
-    borderColor: COLORS.neutral[200],
-    position: 'relative',
+  buttonDisabled: {
+    opacity: 0.6,
   },
-  planCardSelected: {
-    borderColor: COLORS.primary[500],
+  container: {
+    backgroundColor: COLORS.neutral[50],
+    flex: 1,
   },
-  planCardPopular: {
-    borderColor: COLORS.primary[500],
-    shadowColor: COLORS.primary[500],
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  popularBadge: {
-    position: 'absolute',
-    top: -8,
-    left: SPACING.lg,
-    backgroundColor: COLORS.primary[500],
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: SPACING.xs,
-    borderRadius: RADIUS.sm,
-  },
-  popularBadgeText: {
+  disclaimer: {
+    color: COLORS.neutral[500],
     fontSize: TYPOGRAPHY.fontSizes.xs,
-    fontWeight: TYPOGRAPHY.fontWeights.bold,
-    color: '#fff',
-  },
-  planHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: SPACING.lg,
-  },
-  planName: {
-    fontSize: TYPOGRAPHY.fontSizes.xl,
-    fontWeight: TYPOGRAPHY.fontWeights.bold,
-    color: COLORS.neutral[900],
-  },
-  planPricing: {
-    alignItems: 'flex-end',
-  },
-  planPrice: {
-    fontSize: TYPOGRAPHY.fontSizes['2xl'],
-    fontWeight: TYPOGRAPHY.fontWeights.bold,
-    color: COLORS.primary[600],
-  },
-  planPeriod: {
-    fontSize: TYPOGRAPHY.fontSizes.base,
-    fontWeight: TYPOGRAPHY.fontWeights.normal,
-    color: COLORS.neutral[600],
-  },
-  planFeatures: {
-    marginTop: SPACING.sm,
-  },
-  planFeature: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: SPACING.sm,
-  },
-  planFeatureIcon: {
-    fontSize: 16,
-    marginRight: SPACING.sm,
-    width: 20,
+    lineHeight: TYPOGRAPHY.lineHeights.relaxed * TYPOGRAPHY.fontSizes.xs,
+    textAlign: 'center',
   },
   featureIncluded: {
     color: COLORS.success,
@@ -386,54 +289,135 @@ const styles = StyleSheet.create({
   featureNotIncluded: {
     color: COLORS.neutral[400],
   },
-  planFeatureText: {
+  footerLinks: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginBottom: SPACING.md,
+  },
+  header: {
+    alignItems: 'center',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.lg,
+  },
+  linkSeparator: {
+    color: COLORS.neutral[400],
     fontSize: TYPOGRAPHY.fontSizes.base,
+  },
+  linkText: {
+    color: COLORS.primary[600],
+    fontSize: TYPOGRAPHY.fontSizes.base,
+    fontWeight: TYPOGRAPHY.fontWeights.medium,
+  },
+  planCard: {
+    backgroundColor: '#fff',
+    borderColor: COLORS.neutral[200],
+    borderRadius: RADIUS.lg,
+    borderWidth: 2,
+    marginBottom: SPACING.md,
+    padding: SPACING.lg,
+    position: 'relative',
+  },
+  planCardPopular: {
+    borderColor: COLORS.primary[500],
+    elevation: 4,
+    shadowColor: COLORS.primary[500],
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+  },
+  planCardSelected: {
+    borderColor: COLORS.primary[500],
+  },
+  planFeature: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    marginBottom: SPACING.sm,
+  },
+  planFeatureIcon: {
+    fontSize: 16,
+    marginRight: SPACING.sm,
+    width: 20,
+  },
+  planFeatureText: {
     color: COLORS.neutral[700],
     flex: 1,
+    fontSize: TYPOGRAPHY.fontSizes.base,
   },
   planFeatureTextDisabled: {
     color: COLORS.neutral[400],
   },
-  actionButtons: {
+  planFeatures: {
+    marginTop: SPACING.sm,
+  },
+  planHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: SPACING.lg,
+  },
+  planName: {
+    color: COLORS.neutral[900],
+    fontSize: TYPOGRAPHY.fontSizes.xl,
+    fontWeight: TYPOGRAPHY.fontWeights.bold,
+  },
+  planPrice: {
+    color: COLORS.primary[600],
+    fontSize: TYPOGRAPHY.fontSizes['2xl'],
+    fontWeight: TYPOGRAPHY.fontWeights.bold,
+  },
+  planPricing: {
+    alignItems: 'flex-end',
+  },
+  plansContainer: {
+    marginBottom: SPACING.xl,
     paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.lg,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.neutral[200],
-    backgroundColor: '#fff',
+  },
+  plansTitle: {
+    color: COLORS.neutral[900],
+    fontSize: TYPOGRAPHY.fontSizes.xl,
+    fontWeight: TYPOGRAPHY.fontWeights.semibold,
+    marginBottom: SPACING.lg,
+  },
+  popularBadge: {
+    backgroundColor: COLORS.primary[500],
+    borderRadius: RADIUS.sm,
+    left: SPACING.lg,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+    position: 'absolute',
+    top: -8,
+  },
+  popularBadgeText: {
+    color: '#fff',
+    fontSize: TYPOGRAPHY.fontSizes.xs,
+    fontWeight: TYPOGRAPHY.fontWeights.bold,
+  },
+  scrollView: {
+    flex: 1,
   },
   subscribeButton: {
-    backgroundColor: COLORS.primary[500],
-    paddingVertical: SPACING.md,
-    borderRadius: RADIUS.lg,
     alignItems: 'center',
+    backgroundColor: COLORS.primary[500],
+    borderRadius: RADIUS.lg,
     marginBottom: SPACING.md,
+    paddingVertical: SPACING.md,
   },
   subscribeButtonText: {
     color: '#fff',
     fontSize: TYPOGRAPHY.fontSizes.lg,
     fontWeight: TYPOGRAPHY.fontWeights.semibold,
   },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  footerLinks: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginBottom: SPACING.md,
-  },
-  linkText: {
-    fontSize: TYPOGRAPHY.fontSizes.base,
-    color: COLORS.primary[600],
-    fontWeight: TYPOGRAPHY.fontWeights.medium,
-  },
-  linkSeparator: {
-    fontSize: TYPOGRAPHY.fontSizes.base,
-    color: COLORS.neutral[400],
-  },
-  disclaimer: {
-    fontSize: TYPOGRAPHY.fontSizes.xs,
-    color: COLORS.neutral[500],
+  subtitle: {
+    color: COLORS.neutral[600],
+    fontSize: TYPOGRAPHY.fontSizes.lg,
+    lineHeight: TYPOGRAPHY.lineHeights.relaxed * TYPOGRAPHY.fontSizes.lg,
     textAlign: 'center',
-    lineHeight: TYPOGRAPHY.lineHeights.relaxed * TYPOGRAPHY.fontSizes.xs,
+  },
+  title: {
+    color: COLORS.neutral[900],
+    fontSize: TYPOGRAPHY.fontSizes['3xl'],
+    fontWeight: TYPOGRAPHY.fontWeights.bold,
+    marginBottom: SPACING.sm,
+    textAlign: 'center',
   },
 });

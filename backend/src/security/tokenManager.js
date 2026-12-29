@@ -84,8 +84,7 @@ class TokenManager {
 
     const tokenOptions = {
       algorithm: this.algorithm,
-      expiresIn: options.expiresIn || this.refreshExpiresIn,
-      ...options
+      expiresIn: options.expiresIn || this.refreshExpiresIn
     };
 
     const token = jwt.sign(tokenPayload, this.secret, tokenOptions);
@@ -444,9 +443,12 @@ class TokenManager {
    */
   startCleanupInterval() {
     // Run cleanup every hour
-    setInterval(() => {
+    const timer = setInterval(() => {
       this.cleanupExpiredTokens();
     }, 60 * 60 * 1000);
+    if (typeof timer.unref === 'function') {
+      timer.unref();
+    }
   }
 
   /**
